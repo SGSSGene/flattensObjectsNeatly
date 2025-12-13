@@ -5,6 +5,8 @@
 #include "Visitor.h"
 #include "traits.h"
 
+#include <vector>
+
 namespace fon {
 
 template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };

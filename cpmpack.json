@@ -1,0 +1,106 @@
+{
+  "format_version": "1",
+  "options": [
+    {
+        "name": "FON_BUILD_TEST",
+        "description": "build tests for this project",
+        "default": "${PROJECT_IS_TOP_LEVEL}"
+    },
+    {
+        "name": "FON_BUILD_DEMO",
+        "description": "build demonstrators for this project",
+        "default": "${PROJECT_IS_TOP_LEVEL}"
+    },
+  ],
+  "translationsets": [
+    {
+      "name": "fon::fon",
+      "type": "library",
+      "test_header": true,
+      "dependencies": [
+        "reflect::reflect",
+        "yaml-cpp",
+        "jsoncpp_static",
+      ]
+    },
+    {
+      "if": "FON_BUILD_TEST",
+      "name": "testBinaryFon",
+      "type": "executable",
+      "test": true,
+      "dependencies": [
+        "fon::fon",
+        "Catch2::Catch2WithMain",
+      ]
+    },
+    {
+      "if": "FON_BUILD_TEST",
+      "name": "testJSONFon",
+      "type": "executable",
+      "test": true,
+      "dependencies": [
+        "fon::fon",
+        "Catch2::Catch2WithMain",
+      ]
+    },
+    {
+      "if": "FON_BUILD_TEST",
+      "name": "testYAMLFon",
+      "type": "executable",
+      "test": true,
+      "dependencies": [
+        "fon::fon",
+        "Catch2::Catch2WithMain",
+      ]
+    },
+    {
+      "if": "FON_BUILD_DEMO",
+      "name": "exampleFon",
+      "type": "executable",
+      "dependencies": [
+        "fon::fon",
+      ]
+    },
+
+  ],
+  "packages": [
+    {
+      "if": "FON_BUILD_TEST",
+      "name": "Catch2",
+      "version": "3.11.0",
+      "github_repository": "catchorg/Catch2"
+    },
+    {
+      "name": "reflect",
+      "version": "1.2.6",
+      "github_repository": "boost-ext/reflect",
+      "cmake_commands": [
+        "add_library(reflect INTERFACE)",
+        "target_include_directories(reflect SYSTEM INTERFACE ${CPM_CURRENT_SOURCE_DIR})",
+        "target_compile_features(reflect INTERFACE cxx_std_20)",
+        "add_library(reflect::reflect ALIAS reflect)",
+        "install(TARGETS reflect EXPORT reflect)",
+        "install(EXPORT reflect FILE relfect.cmake DESTINATION ${CMAKE_INSTALL_DATADIR}/cmake/reflect.cmake} NAMESPACE relfect::)",
+      ]
+    },
+    {
+      "name": "yaml-cpp",
+      "version": "0.8.0-git",
+      "github_repository": "jbeder/yaml-cpp",
+      "git_tag": "a83cd31548b19d50f3f983b069dceb4f4d50756d",
+      "options": [
+        "YAML_CPP_INSTALL ON",
+      ]
+    },
+    {
+      "name": "jsoncpp",
+      "version": "1.9.6",
+      "github_repository": "open-source-parsers/jsoncpp",
+      "git_tag": "{VERSION}",
+      "options": [
+        "JSONCPP_WITH_TESTS OFF"
+      ]
+    }
+
+  ]
+}
