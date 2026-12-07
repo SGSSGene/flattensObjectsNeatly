@@ -359,3 +359,16 @@ TEST_CASE("test binary roundtrip of many raw pointers", "[binary][raw][pointer][
         CHECK(res.constPtrs[i] == &res.values[(i * 13) % n]);
     }
 }
+
+TEST_CASE("test fon::filter provides const access", "[filter]") {
+    auto data = std::map<std::string, std::vector<int32_t>>{{"a", {1, 2}}, {"b", {3}}};
+    auto paths = std::vector<std::string>{};
+    int32_t sum{};
+    fon::filter<int32_t>([&](auto const& keys, auto& value) {
+        static_assert(std::is_const_v<std::remove_reference_t<decltype(value)>>);
+        paths.push_back(fon::detail::join_path(keys));
+        sum += value;
+    }, data);
+    CHECK(sum == 6);
+    CHECK(paths == std::vector<std::string>{"/a/0", "/a/1", "/b/0"});
+}

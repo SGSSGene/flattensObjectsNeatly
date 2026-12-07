@@ -115,6 +115,8 @@ auto from_string(std::string_view s) -> T {
 #endif
 }
 
+// calls cb(keys, Target const& obj) for every object inside t that is a Target
+// (or derived from it), keys being the path to the object
 template <typename Target, typename CB, typename T>
 void filter(CB cb, T const& t) {
     std::vector<std::string> keys;
@@ -124,8 +126,7 @@ void filter(CB cb, T const& t) {
                       || std::is_same_v<ValueT, Target>
                       || std::is_base_of_v<Target, ValueT>
                       || std::is_base_of_v<Target const, ValueT>) {
-            //!TODO How can we do this without const_cast and breaking many rules :-(
-            cb(keys, const_cast<Target&>(static_cast<Target const&>(obj)));
+            cb(keys, static_cast<Target const&>(obj));
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, std::remove_const_t<ValueT>>) {
             // leaf
@@ -206,7 +207,8 @@ struct PointerPaths {
 // resolved after deserialization with two traversals per pointer type.
 template <typename Root>
 struct PointerFixups {
-    Root& root;
+    Root& root; // not const: the const_casts below only touch objects inside root
+    static_assert(!std::is_const_v<Root>, "fon: pointers can only be fixed in a non-const root");
     size_t nextPlaceholder{1};
     std::unordered_map<std::type_index, std::shared_ptr<void>> pending{};
     std::vector<std::function<void()>> resolvers{};
@@ -224,11 +226,11 @@ struct PointerFixups {
                 fon::filter<UT>([&]<typename Obj>(auto& keys, Obj const& target) {
                     targets.try_emplace(join_path(keys), &const_cast<Obj&>(target));
                 }, root);
-                fon::filter<Ptr>([&](auto& /*keys*/, Ptr& ptr) {
+                fon::filter<Ptr>([&](auto& /*keys*/, Ptr const& ptr) {
                     auto iter = map->find(reinterpret_cast<std::uintptr_t>(ptr));
                     if (iter != map->end()) {
                         auto target = targets.find(iter->second);
-                        ptr = target != targets.end() ? target->second : nullptr;
+                        const_cast<Ptr&>(ptr) = target != targets.end() ? target->second : nullptr;
                     }
                 }, root);
             });
