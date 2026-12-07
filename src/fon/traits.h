@@ -59,14 +59,24 @@ concept has_struct_adapter_v = requires(T t) {
     { struct_adapter<T const>{t} };
 };
 
+namespace detail {
+enum class unrelated_tag : uint8_t {};
+}
+
+// objects that provide a constructor taking fon::ctor are created with it,
+// all others are value initialized. Types with catch-all constructors
+// (e.g. template <typename T> Node(T const&)) are not considered as using fon::ctor
+template <typename T>
+constexpr bool use_ctor_tag_v = std::is_constructible_v<T, ctor>
+                                and not std::is_constructible_v<T, detail::unrelated_tag>
+                                and not std::is_arithmetic_v<T>;
+
 template <typename T>
 auto getEmpty() -> T {
-    static_assert(std::is_constructible_v<T, ctor> or std::is_constructible_v<T>,
+    static_assert(use_ctor_tag_v<T> or std::is_constructible_v<T>,
         "object is not constructible");
 
-    if constexpr (std::is_constructible_v<T>) {
-        return T{};
-    } else if constexpr (std::is_constructible_v<T, ctor> and not std::is_arithmetic_v<T>) {
+    if constexpr (use_ctor_tag_v<T>) {
         return T{ctor{}};
     } else {
         return T{};
@@ -74,13 +84,11 @@ auto getEmpty() -> T {
 }
 template <typename T>
 auto makeEmpty() -> std::unique_ptr<T> {
-    static_assert(std::is_constructible_v<T, ctor> or std::is_constructible_v<T>,
+    static_assert(use_ctor_tag_v<T> or std::is_constructible_v<T>,
         "object is not constructible");
 
-    if constexpr (std::is_constructible_v<T, ctor> and not std::is_arithmetic_v<T>) {
+    if constexpr (use_ctor_tag_v<T>) {
         return std::make_unique<T>(ctor{});
-    } else if constexpr (std::is_constructible_v<T>) {
-        return std::make_unique<T>();
     } else {
         return std::make_unique<T>();
     }

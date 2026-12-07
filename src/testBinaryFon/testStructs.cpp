@@ -121,3 +121,34 @@ TEST_CASE("test binary deserialization of maps with structs using reflect", "[bi
     REQUIRE(data.infos.at("k1").x == 10);
     REQUIRE(data.infos.at("k2").x == 20);
 }
+
+namespace {
+struct BothCtors {
+    int32_t x{};
+    bool viaCtorTag{false};
+
+    BothCtors() = default;
+    explicit BothCtors(fon::ctor) : viaCtorTag{true} {}
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"] % self.x;
+    }
+};
+}
+
+TEST_CASE("test binary deserialization prefers the fon::ctor constructor", "[binary][struct][ctor][deserialize]") {
+    auto value = fon::binary::deserialize<BothCtors>(fon::binary::serialize(BothCtors{}));
+    CHECK(value.viaCtorTag);
+
+    auto opt = fon::binary::deserialize<std::optional<BothCtors>>(fon::binary::serialize(std::optional<BothCtors>{BothCtors{}}));
+    REQUIRE(opt);
+    CHECK(opt->viaCtorTag);
+
+    auto uptr = fon::binary::deserialize<std::unique_ptr<BothCtors>>(fon::binary::serialize(std::make_unique<BothCtors>()));
+    REQUIRE(uptr);
+    CHECK(uptr->viaCtorTag);
+
+    auto vec = fon::binary::deserialize<std::vector<BothCtors>>(fon::binary::serialize(std::vector<BothCtors>(2)));
+    REQUIRE(vec.size() == 2);
+    CHECK(vec[0].viaCtorTag);
+}

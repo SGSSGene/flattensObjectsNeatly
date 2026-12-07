@@ -540,3 +540,11 @@ TEST_CASE("test yaml roundtrip of non-ascii std::filesystem::path", "[yaml][std]
     CHECK(res == data);
     CHECK(res.u8string() == u8"dir/über/日本.txt");
 }
+
+TEST_CASE("test yaml deserialization of std::unique_ptr<YAML::Node>", "[yaml][std][unique_ptr][deserialize]") {
+    static_assert(not fon::use_ctor_tag_v<YAML::Node>);
+    auto data = std::make_unique<YAML::Node>(YAML::Load("{a: 1}"));
+    auto res = fon::yaml::deserialize<std::unique_ptr<YAML::Node>>(fon::yaml::serialize(data));
+    REQUIRE(res);
+    CHECK((*res)["a"].as<int>() == 1);
+}
