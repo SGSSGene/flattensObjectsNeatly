@@ -466,3 +466,10 @@ TEST_CASE("test json deserialization of std::variant with invalid index", "[json
     node["1"] = true;
     CHECK_THROWS((fon::json::deserialize<std::variant<std::string, int32_t, bool>>(node)));
 }
+
+TEST_CASE("test json deserialization of std::array with wrong length", "[json][std][array][deserialize]") {
+    auto longer  = fon::json::serialize(std::vector<int32_t>{1, 2, 3, 4});
+    auto shorter = fon::json::serialize(std::vector<int32_t>{1, 2});
+    CHECK_THROWS((fon::json::deserialize<std::array<int32_t, 3>>(longer)));
+    CHECK_THROWS((fon::json::deserialize<std::array<int32_t, 3>>(shorter)));
+}

@@ -445,3 +445,8 @@ TEST_CASE("test yaml deserialization of std::variant with invalid index", "[yaml
     auto node = YAML::Load("{0: 3, 1: true}");
     CHECK_THROWS((fon::yaml::deserialize<std::variant<std::string, int32_t, bool>>(node)));
 }
+
+TEST_CASE("test yaml deserialization of std::array with wrong length", "[yaml][std][array][deserialize]") {
+    CHECK_THROWS((fon::yaml::deserialize<std::array<int32_t, 3>>(YAML::Load("[1, 2, 3, 4]"))));
+    CHECK_THROWS((fon::yaml::deserialize<std::array<int32_t, 3>>(YAML::Load("[1, 2]"))));
+}

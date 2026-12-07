@@ -825,3 +825,10 @@ TEST_CASE("test binary deserialization of std::variant with invalid index", "[bi
     };
     CHECK_THROWS_AS((fon::binary::deserialize<std::variant<std::string, int32_t, bool>>(input)), std::runtime_error);
 }
+
+TEST_CASE("test binary deserialization of std::array with wrong length", "[binary][std][array][deserialize]") {
+    auto longer  = fon::binary::serialize(std::vector<int32_t>{1, 2, 3, 4});
+    auto shorter = fon::binary::serialize(std::vector<int32_t>{1, 2});
+    CHECK_THROWS_AS((fon::binary::deserialize<std::array<int32_t, 3>>(longer)), std::runtime_error);
+    CHECK_THROWS_AS((fon::binary::deserialize<std::array<int32_t, 3>>(shorter)), std::runtime_error);
+}
