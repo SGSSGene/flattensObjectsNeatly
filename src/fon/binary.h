@@ -7,17 +7,38 @@
 #include "traits.h"
 #include "utils.h"
 
+#include <algorithm>
+#include <array>
+#include <bit>
 #include <cassert>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <limits>
 
+/* Binary format:
+ * - arithmetic values are stored with their native size in little-endian byte order
+ * - sizes (strings, lists, maps, pointer keys) are stored as 64bit unsigned integers
+ * - floating point values are expected to be IEEE 754
+ * For buffers portable between platforms, use fixed width integer types (e.g. int32_t
+ * instead of long) in serialized data.
+ */
 namespace fon::binary {
 
 namespace details {
 
 // key size written in place of a key for raw pointers that are nullptr
 inline constexpr size_t nullPointerKeySize = std::numeric_limits<size_t>::max();
+
+static_assert(std::endian::native == std::endian::little or std::endian::native == std::endian::big,
+              "fon: mixed endian platforms are not supported");
+
+// converts bytes from native to little-endian order and back
+inline void fixByteOrder([[maybe_unused]] std::byte* data, [[maybe_unused]] size_t len) {
+    if constexpr (std::endian::native == std::endian::big) {
+        std::reverse(data, data + len);
+    }
+}
 
 template <typename T>
 auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vector<std::byte> {
@@ -27,6 +48,11 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
             auto s = sizeof(value);
             buffer.resize(buffer.size() + s);
             std::memcpy(&buffer[buffer.size() - s], &value, s);
+            fixByteOrder(&buffer[buffer.size() - s], s);
+        };
+        auto addSize = [&](size_t size) {
+            addValue(size == nullPointerKeySize ? std::numeric_limits<uint64_t>::max()
+                                                : static_cast<uint64_t>(size));
         };
         auto addContigous = [&](auto const& begin, size_t len) {
             buffer.resize(buffer.size() + len);
@@ -37,22 +63,22 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
         if constexpr (std::is_arithmetic_v<ValueT>) {
             addValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
-            addValue(obj.size());
+            addSize(obj.size());
             addContigous(&obj[0], obj.size());
         } else if constexpr (std::is_same_v<ValueT, std::string_view>
                             or std::is_same_v<ValueT, char const*>) {
             auto s = std::string_view{obj};
-            addValue(s.size());
+            addSize(s.size());
             addContigous(&s[0], s.size());
         } else if constexpr (fon::has_list_adapter_v<ValueT>) {
             auto adapter = fon::list_adapter{obj};
-            addValue(adapter.size());
+            addSize(adapter.size());
             adapter.visit([&](size_t /*key*/, auto& value) {
                 visitor % value;
             });
         } else if constexpr (fon::has_map_adapter_v<ValueT>) {
             auto adapter = fon::map_adapter{obj};
-            addValue(adapter.size());
+            addSize(adapter.size());
             adapter.visit([&](auto& key, auto& value) {
                 visitor % key;
                 visitor % value;
@@ -67,7 +93,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {
             if (obj == nullptr) {
-                addValue(nullPointerKeySize);
+                addSize(nullPointerKeySize);
                 return;
             }
             using UT = std::remove_pointer_t<ValueT>;
@@ -79,7 +105,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
                     for (auto const& k : keys) {
                         key += "/" + k;
                     }
-                    addValue(key.size());
+                    addSize(key.size());
                     addContigous(&key[0], key.size());
                 }
             }, _input);
@@ -110,13 +136,24 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
 
     auto readValue = [&](auto& obj) {
         requireBytes(sizeof(obj));
-        std::memcpy(&obj, &buffer[index], sizeof(obj));
+        auto bytes = std::array<std::byte, sizeof(obj)>{};
+        std::memcpy(bytes.data(), &buffer[index], sizeof(obj));
+        fixByteOrder(bytes.data(), bytes.size());
+        std::memcpy(&obj, bytes.data(), sizeof(obj));
         index += sizeof(obj);
     };
-    auto readSize = [&]() {
-        size_t obj{};
-        readValue(obj);
-        return obj;
+    auto readSize = [&]() -> size_t {
+        uint64_t size{};
+        readValue(size);
+        if (size == std::numeric_limits<uint64_t>::max()) {
+            return nullPointerKeySize;
+        }
+        if constexpr (sizeof(size_t) < sizeof(uint64_t)) {
+            if (size > std::numeric_limits<size_t>::max()) {
+                throw std::runtime_error("error deserializing (size too large for this platform)");
+            }
+        }
+        return static_cast<size_t>(size);
     };
 
 

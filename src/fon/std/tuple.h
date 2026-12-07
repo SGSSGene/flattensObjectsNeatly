@@ -4,6 +4,7 @@
 
 #include "../proxy.h"
 
+#include <cstdint>
 #include <tuple>
 
 namespace fon {
@@ -17,7 +18,7 @@ struct proxy<std::tuple<Args...>> {
     template <size_t N>
     static constexpr void reflect_impl(auto& visitor, auto& self) {
         if constexpr (N < sizeof...(Args)) {
-            visitor[N] % std::get<N>(self);
+            visitor[static_cast<uint64_t>(N)] % std::get<N>(self); // fixed width key for portable binary format
             reflect_impl<N+1>(visitor, self);
         }
     }

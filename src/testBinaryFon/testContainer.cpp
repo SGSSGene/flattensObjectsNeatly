@@ -945,3 +945,34 @@ TEST_CASE("test binary deserialization of corrupted lengths", "[binary][corrupte
     }
     CHECK_THROWS_AS(fon::binary::deserialize<std::string>(std::vector<std::byte>(3)), std::runtime_error);
 }
+
+namespace {
+struct NullPtrFmt {
+    int32_t* ptr{};
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test binary format is fixed little-endian with 64bit sizes", "[binary][std][tuple][serialize][deserialize]") {
+    auto data = std::tuple<uint16_t, std::string>{0x0102, "a"};
+    auto buffer = fon::binary::serialize(data);
+    auto expected = std::vector<std::byte>{
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // key 0 (64bit)
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{0x02}, std::byte{0x01},                                   // 0x0102 (little-endian)
+        std::byte{0x01}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // key 1 (64bit)
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{0x01}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // string size (64bit)
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{'a'},
+    };
+    CHECK(buffer == expected);
+    CHECK(fon::binary::deserialize<std::tuple<uint16_t, std::string>>(expected) == data);
+
+    // nullptr is stored as 64bit size with all bits set
+    auto nullBuffer = fon::binary::serialize(NullPtrFmt{});
+    auto keyLen = sizeof(uint64_t) + 3; // key "ptr"
+    CHECK(std::all_of(nullBuffer.begin() + keyLen, nullBuffer.begin() + keyLen + 8, [](std::byte b) { return b == std::byte{0xff}; }));
+}

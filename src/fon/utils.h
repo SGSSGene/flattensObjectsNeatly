@@ -33,6 +33,7 @@ auto to_path_element(Key const& key) -> std::string {
     }
 }
 
+#ifdef __SIZEOF_INT128__
 // conversion of 128bit integers from and to decimal strings
 template <typename T>
 requires (std::is_same_v<T, __int128_t>
@@ -106,6 +107,7 @@ auto from_string(std::string_view s) -> T {
     }
     return v;
 }
+#endif
 }
 
 template <typename Target, typename CB, typename T>
