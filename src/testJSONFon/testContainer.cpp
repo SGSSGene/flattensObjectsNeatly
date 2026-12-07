@@ -482,3 +482,46 @@ TEST_CASE("test json roundtrip of std::vector<bool>", "[json][std][vector][bool]
     auto empty = std::vector<bool>{};
     CHECK(fon::json::deserialize<std::vector<bool>>(fon::json::serialize(empty)).empty());
 }
+
+TEST_CASE("test json roundtrip of containers with move-only elements", "[json][std][unique_ptr][serialize][deserialize]") {
+    using UPtr = std::unique_ptr<int32_t>;
+    auto values = [](auto const& c) {
+        auto res = std::vector<int32_t>{};
+        for (auto const& e : c) {
+            res.push_back(e ? *e : -1);
+        }
+        return res;
+    };
+
+    auto vec = std::vector<UPtr>{};
+    vec.emplace_back(std::make_unique<int32_t>(1));
+    vec.emplace_back(nullptr);
+    vec.emplace_back(std::make_unique<int32_t>(3));
+    CHECK(values(fon::json::deserialize<std::vector<UPtr>>(fon::json::serialize(vec))) == std::vector<int32_t>{1, -1, 3});
+
+    auto deq = std::deque<UPtr>{};
+    deq.emplace_back(std::make_unique<int32_t>(4));
+    CHECK(values(fon::json::deserialize<std::deque<UPtr>>(fon::json::serialize(deq))) == std::vector<int32_t>{4});
+
+    auto lst = std::list<UPtr>{};
+    lst.emplace_back(std::make_unique<int32_t>(5));
+    CHECK(values(fon::json::deserialize<std::list<UPtr>>(fon::json::serialize(lst))) == std::vector<int32_t>{5});
+
+    auto map = std::map<int32_t, UPtr>{};
+    map.emplace(7, std::make_unique<int32_t>(8));
+    auto map2 = fon::json::deserialize<std::map<int32_t, UPtr>>(fon::json::serialize(map));
+    REQUIRE(map2.size() == 1);
+    REQUIRE(map2.at(7));
+    CHECK(*map2.at(7) == 8);
+
+    auto var = std::variant<int32_t, UPtr>{std::make_unique<int32_t>(9)};
+    auto var2 = fon::json::deserialize<std::variant<int32_t, UPtr>>(fon::json::serialize(var));
+    REQUIRE(var2.index() == 1);
+    REQUIRE(std::get<1>(var2));
+    CHECK(*std::get<1>(var2) == 9);
+
+    auto set = std::set<UPtr>{};
+    set.emplace(std::make_unique<int32_t>(10));
+    auto set2 = fon::json::deserialize<std::set<UPtr>>(fon::json::serialize(set));
+    CHECK(values(set2) == std::vector<int32_t>{10});
+}

@@ -6,6 +6,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 
 namespace fon {
@@ -30,7 +31,7 @@ struct proxy<std::variant<Args...>> {
                 using T = std::variant_alternative_t<N, std::variant<Args...>>;
                 auto v = getEmpty<T>();
                 visitor[Value] % v;
-                self = v;
+                self = std::move(v);
             } else {
                 reflect_impl<N+1>(visitor, self, index);
             }

@@ -5,6 +5,7 @@
 #include "../proxy.h"
 
 #include <unordered_map>
+#include <utility>
 
 namespace fon {
 
@@ -20,7 +21,7 @@ struct proxy<std::unordered_map<Key, Value, Args...>> {
                 Key key;
                 Value value;
                 cb(key, value);
-                self.try_emplace(key, value);
+                self.try_emplace(std::move(key), std::move(value));
             }
         }};
     }

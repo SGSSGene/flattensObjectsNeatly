@@ -5,6 +5,7 @@
 #include "../proxy.h"
 
 #include <set>
+#include <utility>
 
 namespace fon {
 
@@ -19,7 +20,7 @@ struct proxy<std::set<T, Args...>> {
             for (size_t i{0}; i < size; ++i) {
                 auto e = getEmpty<T>();
                 cb(i, e);
-                self.emplace(e);
+                self.emplace(std::move(e));
             }
         }};
     }
