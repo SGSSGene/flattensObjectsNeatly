@@ -433,3 +433,31 @@ TEST_CASE("test json deserialization of uint64_t", "[json][uint64_t][deserialize
         REQUIRE(data == std::numeric_limits<uint64_t>::min());
     }
 }
+
+TEST_CASE("test json roundtrip of 128bit integers", "[json][int128][serialize][deserialize]") {
+    auto values = std::vector<__int128_t>{
+        0, 1, -1,
+        static_cast<__int128_t>(1) << 100,
+        -(static_cast<__int128_t>(1) << 100),
+        std::numeric_limits<__int128_t>::max(),
+        std::numeric_limits<__int128_t>::min(),
+    };
+    for (auto v : values) {
+        auto node = fon::json::serialize(v);
+        REQUIRE(node.isString());
+        CHECK(fon::json::deserialize<__int128_t>(node) == v);
+    }
+
+    auto uvalues = std::vector<__uint128_t>{
+        0, 1,
+        static_cast<__uint128_t>(1) << 127,
+        std::numeric_limits<__uint128_t>::max(),
+    };
+    for (auto v : uvalues) {
+        auto node = fon::json::serialize(v);
+        REQUIRE(node.isString());
+        CHECK(fon::json::deserialize<__uint128_t>(node) == v);
+    }
+    CHECK(fon::json::serialize(std::numeric_limits<__uint128_t>::max()).asString() == "340282366920938463463374607431768211455");
+    CHECK(fon::json::serialize(std::numeric_limits<__int128_t>::min()).asString() == "-170141183460469231731687303715884105728");
+}

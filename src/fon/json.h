@@ -46,10 +46,14 @@ auto to_string(T v) -> std::string {
     if (v == 0) {
         return "0";
     }
-    bool sign = (v<0);
+    bool sign = false;
+    if constexpr (std::is_signed_v<T> || std::is_same_v<T, __int128_t>) {
+        sign = (v < 0);
+    }
 
-    auto buffer = std::array<char, 40>{};
-    auto ptr = &buffer[39];
+    // 39 digits + sign + '\0'
+    auto buffer = std::array<char, 41>{};
+    auto ptr = &buffer[40];
     *ptr = '\0';
     while (v != 0) {
         *--ptr = '0' + std::abs(int(v % 10));
@@ -77,12 +81,14 @@ auto from_string(std::string_view s) -> T {
         sign = true;
         ++iter;
     }
+    // accumulate negative values directly, -min() is not representable
     while (iter != end) {
-        v = v * 10 + (*iter - '0');
+        if (sign) {
+            v = v * 10 - (*iter - '0');
+        } else {
+            v = v * 10 + (*iter - '0');
+        }
         ++iter;
-    }
-    if (sign) {
-        v = -v;
     }
     return v;
 }
@@ -111,6 +117,10 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
         if constexpr (std::is_same_v<ValueT, int8_t>
                     or std::is_same_v<ValueT, uint8_t>) {
             top = static_cast<int16_t>(obj);
+        } else if constexpr (std::is_same_v<ValueT, __int128_t>
+                             or std::is_same_v<ValueT, __uint128_t>) {
+            // Json::Value has no 128bit integers, store them as string
+            top = to_string(obj);
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>
                       or std::is_same_v<Json::Value, ValueT>) {
