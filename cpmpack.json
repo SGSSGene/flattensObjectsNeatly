@@ -75,12 +75,14 @@
       "version": "1.2.6",
       "github_repository": "boost-ext/reflect",
       "cmake_commands": [
+        "include(GNUInstallDirs)",
         "add_library(reflect INTERFACE)",
-        "target_include_directories(reflect SYSTEM INTERFACE ${CPM_CURRENT_SOURCE_DIR})",
+        "target_include_directories(reflect SYSTEM INTERFACE $<BUILD_INTERFACE:${CPM_CURRENT_SOURCE_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)",
         "target_compile_features(reflect INTERFACE cxx_std_20)",
         "add_library(reflect::reflect ALIAS reflect)",
+        "install(FILES ${CPM_CURRENT_SOURCE_DIR}/reflect DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})",
         "install(TARGETS reflect EXPORT reflect)",
-        "install(EXPORT reflect FILE relfect.cmake DESTINATION ${CMAKE_INSTALL_DATADIR}/cmake/reflect.cmake} NAMESPACE relfect::)",
+        "install(EXPORT reflect FILE reflect.cmake DESTINATION ${CMAKE_INSTALL_DATADIR}/cmake/reflect NAMESPACE reflect::)",
       ]
     },
     {
