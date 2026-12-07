@@ -6,11 +6,16 @@
 #include "traits.h"
 
 #include <array>
+#include <cstdint>
+#include <functional>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <typeindex>
+#include <unordered_map>
 #include <vector>
 
 namespace fon {
@@ -158,6 +163,88 @@ void filter(CB cb, T const& t) {
             }();
         }
     }, t);
+}
+
+
+namespace detail {
+
+inline auto join_path(std::vector<std::string> const& keys) -> std::string {
+    std::string path;
+    for (auto const& k : keys) {
+        path += "/" + k;
+    }
+    return path;
+}
+
+// Serialization: maps addresses to their paths inside root.
+// The paths for one pointer type are collected with a single traversal.
+template <typename Root>
+struct PointerPaths {
+    Root const& root;
+    std::unordered_map<std::type_index, std::shared_ptr<void>> cache{};
+
+    // returns nullptr if ptr does not point into root
+    template <typename UT>
+    auto find(UT const* ptr) -> std::string const* {
+        using Map = std::unordered_map<void const*, std::string>;
+        auto& entry = cache[typeid(UT*)];
+        if (!entry) {
+            auto map = std::make_shared<Map>();
+            fon::filter<UT>([&](auto& keys, auto& obj) {
+                map->try_emplace(static_cast<void const*>(&obj), join_path(keys));
+            }, root);
+            entry = map;
+        }
+        auto const& map = *static_cast<Map const*>(entry.get());
+        auto iter = map.find(static_cast<void const*>(ptr));
+        return iter != map.end() ? &iter->second : nullptr;
+    }
+};
+
+// Deserialization: raw pointers are set to a unique placeholder (the pointer
+// might live in a temporary that is copied into its final place) and are
+// resolved after deserialization with two traversals per pointer type.
+template <typename Root>
+struct PointerFixups {
+    Root& root;
+    size_t nextPlaceholder{1};
+    std::unordered_map<std::type_index, std::shared_ptr<void>> pending{};
+    std::vector<std::function<void()>> resolvers{};
+
+    template <typename Ptr>
+    void add(Ptr& obj, std::string path) {
+        using Map = std::unordered_map<std::uintptr_t, std::string>; // placeholder -> path
+        auto& entry = pending[typeid(Ptr)];
+        if (!entry) {
+            auto map = std::make_shared<Map>();
+            entry = map;
+            resolvers.push_back([this, map]() {
+                using UT = std::remove_pointer_t<Ptr>;
+                auto targets = std::unordered_map<std::string, Ptr>{};
+                fon::filter<UT>([&]<typename Obj>(auto& keys, Obj const& target) {
+                    targets.try_emplace(join_path(keys), &const_cast<Obj&>(target));
+                }, root);
+                fon::filter<Ptr>([&](auto& /*keys*/, Ptr& ptr) {
+                    auto iter = map->find(reinterpret_cast<std::uintptr_t>(ptr));
+                    if (iter != map->end()) {
+                        auto target = targets.find(iter->second);
+                        ptr = target != targets.end() ? target->second : nullptr;
+                    }
+                }, root);
+            });
+        }
+        auto placeholder = static_cast<std::uintptr_t>(nextPlaceholder++);
+        static_cast<Map*>(entry.get())->try_emplace(placeholder, std::move(path));
+        obj = reinterpret_cast<Ptr>(placeholder);
+    }
+
+    void resolve() {
+        for (auto& r : resolvers) {
+            r();
+        }
+    }
+};
+
 }
 
 }

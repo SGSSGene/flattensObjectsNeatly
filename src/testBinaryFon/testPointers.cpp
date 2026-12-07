@@ -328,3 +328,34 @@ TEST_CASE("test binary deserialization of raw pointers with corrupted key size",
     std::memcpy(&buffer[offset], &size, sizeof(size));
     CHECK_THROWS_AS(fon::binary::deserialize<NullPtr>(buffer), std::runtime_error);
 }
+
+namespace {
+struct ManyPtrs {
+    std::vector<int32_t> values;
+    std::vector<int32_t*> ptrs;
+    std::vector<int32_t const*> constPtrs;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["values"]    % self.values;
+        visitor["ptrs"]      % self.ptrs;
+        visitor["constPtrs"] % self.constPtrs;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of many raw pointers", "[binary][raw][pointer][serialize][deserialize]") {
+    auto data = ManyPtrs{};
+    size_t const n = 5000;
+    data.values.resize(n);
+    for (size_t i{0}; i < n; ++i) {
+        data.ptrs.push_back(i % 7 == 0 ? nullptr : &data.values[n - 1 - i]);
+        data.constPtrs.push_back(&data.values[(i * 13) % n]);
+    }
+    auto res = fon::binary::deserialize<ManyPtrs>(fon::binary::serialize(data));
+    REQUIRE(res.ptrs.size() == n);
+    REQUIRE(res.constPtrs.size() == n);
+    for (size_t i{0}; i < n; ++i) {
+        CHECK(res.ptrs[i] == (i % 7 == 0 ? nullptr : &res.values[n - 1 - i]));
+        CHECK(res.constPtrs[i] == &res.values[(i * 13) % n]);
+    }
+}

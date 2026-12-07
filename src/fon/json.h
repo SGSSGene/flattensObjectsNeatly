@@ -49,6 +49,8 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
 
     std::vector<std::unique_ptr<Pointer>> pointers;
 
+    auto pointerPaths = fon::detail::PointerPaths<T>{_input};
+
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
 
         // visits obj with an empty top and returns the result, without copying the parent
@@ -114,16 +116,9 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
                 top = stackVisit(value);
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {
-            using UT = std::remove_pointer_t<ValueT>;
-            fon::filter<UT>([&](auto& keys, auto& obj2) {
-                if (&obj2 == obj) {
-                    std::string key;
-                    for (auto const& k : keys) {
-                        key += "/" + k;
-                    }
-                    top = key;
-                }
-            }, _input);
+            if (auto key = pointerPaths.find(obj)) {
+                top = *key;
+            }
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (serialization)");
@@ -168,7 +163,7 @@ auto deserialize(Json::Value root) -> T {
     auto res = getEmpty<T>();
     std::vector<Json::Value const*> nodeStack{&root};
 
-    std::vector<std::function<void()>> fixPointers;
+    auto pointerFixups = fon::detail::PointerFixups<T>{res};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         auto const& top = *nodeStack.back();
 
@@ -253,29 +248,7 @@ auto deserialize(Json::Value root) -> T {
                 });
             } else if constexpr (std::is_pointer_v<ValueT>) {
                 std::string key = top.as<std::string>();
-                // obj might be a temporary (e.g. a map value) that gets copied
-                // into its final place, store a unique placeholder and replace it
-                // after the whole object has been deserialized
-                auto placeholder = reinterpret_cast<ValueT>(fixPointers.size() + 1);
-                obj = placeholder;
-                fixPointers.push_back([&res, key, placeholder]() {
-                    using UT = std::remove_pointer_t<ValueT>;
-                    ValueT target{};
-                    fon::filter<UT>([&]<typename Obj2>(auto& keys, Obj2 const& obj2) {
-                        std::string key2;
-                        for (auto const& k : keys) {
-                            key2 += "/" + k;
-                        }
-                        if (key2 == key) {
-                            target = &const_cast<Obj2&>(obj2);
-                        }
-                    }, res);
-                    fon::filter<ValueT>([&](auto& /*keys*/, ValueT& ptr) {
-                        if (ptr == placeholder) {
-                            ptr = target;
-                        }
-                    }, res);
-                });
+                pointerFixups.add(obj, std::move(key));
                 // must be done later
             } else {
                 []<bool flag = false>() {
@@ -290,9 +263,7 @@ auto deserialize(Json::Value root) -> T {
     }, res);
 
     // add missing pointers
-    for (auto& f : fixPointers) {
-        f();
-    }
+    pointerFixups.resolve();
 
     return res;
 }

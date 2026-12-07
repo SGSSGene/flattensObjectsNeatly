@@ -196,3 +196,34 @@ TEST_CASE("test yaml roundtrip of raw pointers into string keyed maps and pairs"
     CHECK(res.ptrM == &res.m.at("b"));
     CHECK(res.ptrP == &res.p.second);
 }
+
+namespace {
+struct ManyPtrs {
+    std::vector<int32_t> values;
+    std::vector<int32_t*> ptrs;
+    std::vector<int32_t const*> constPtrs;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["values"]    % self.values;
+        visitor["ptrs"]      % self.ptrs;
+        visitor["constPtrs"] % self.constPtrs;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of many raw pointers", "[yaml][raw][pointer][serialize][deserialize]") {
+    auto data = ManyPtrs{};
+    size_t const n = 5000;
+    data.values.resize(n);
+    for (size_t i{0}; i < n; ++i) {
+        data.ptrs.push_back(i % 7 == 0 ? nullptr : &data.values[n - 1 - i]);
+        data.constPtrs.push_back(&data.values[(i * 13) % n]);
+    }
+    auto res = fon::yaml::deserialize<ManyPtrs>(fon::yaml::serialize(data));
+    REQUIRE(res.ptrs.size() == n);
+    REQUIRE(res.constPtrs.size() == n);
+    for (size_t i{0}; i < n; ++i) {
+        CHECK(res.ptrs[i] == (i % 7 == 0 ? nullptr : &res.values[n - 1 - i]));
+        CHECK(res.constPtrs[i] == &res.values[(i * 13) % n]);
+    }
+}

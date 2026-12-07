@@ -42,6 +42,8 @@ inline void fixByteOrder([[maybe_unused]] std::byte* data, [[maybe_unused]] size
 
 template <typename T>
 auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vector<std::byte> {
+    auto pointerPaths = fon::detail::PointerPaths<T>{_input};
+
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
 
         auto addValue = [&](auto const& value) {
@@ -96,22 +98,12 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
                 addSize(nullPointerKeySize);
                 return;
             }
-            using UT = std::remove_pointer_t<ValueT>;
-            auto found = false;
-            fon::filter<UT>([&](auto& keys, auto& obj2) {
-                if (!found && &obj2 == obj) {
-                    found = true;
-                    std::string key;
-                    for (auto const& k : keys) {
-                        key += "/" + k;
-                    }
-                    addSize(key.size());
-                    addContigous(&key[0], key.size());
-                }
-            }, _input);
-            if (!found) {
+            auto key = pointerPaths.find(obj);
+            if (!key) {
                 throw std::runtime_error("error serializing (pointer to object outside of serialized data)");
             }
+            addSize(key->size());
+            addContigous(key->data(), key->size());
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (serialization)");
@@ -174,7 +166,7 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
 
     auto res = getEmpty<T>();
 
-    std::vector<std::function<void()>> fixPointers;
+    auto pointerFixups = fon::detail::PointerFixups<T>{res};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         if constexpr (std::is_arithmetic_v<ValueT>) {
             readValue(obj);
@@ -222,29 +214,7 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
             std::string key;
             key.resize(keySize);
             readContigous(&key[0], keySize);
-            // obj might be a temporary (e.g. a map value) that gets copied
-            // into its final place, store a unique placeholder and replace it
-            // after the whole object has been deserialized
-            auto placeholder = reinterpret_cast<ValueT>(fixPointers.size() + 1);
-            obj = placeholder;
-            fixPointers.push_back([&res, key, placeholder]() {
-                using UT = std::remove_pointer_t<ValueT>;
-                ValueT target{};
-                fon::filter<UT>([&]<typename Obj2>(auto& keys, Obj2 const& obj2) {
-                    std::string key2;
-                    for (auto const& k : keys) {
-                        key2 += "/" + k;
-                    }
-                    if (key2 == key) {
-                        target = &const_cast<Obj2&>(obj2);
-                    }
-                }, res);
-                fon::filter<ValueT>([&](auto& /*keys*/, ValueT& ptr) {
-                    if (ptr == placeholder) {
-                        ptr = target;
-                    }
-                }, res);
-            });
+            pointerFixups.add(obj, std::move(key));
             // must be done later
         } else {
             []<bool flag = false>() {
@@ -254,9 +224,7 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
     }, res);
 
     // add missing pointers
-    for (auto& f : fixPointers) {
-        f();
-    }
+    pointerFixups.resolve();
 
     return res;
 }
