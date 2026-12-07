@@ -105,12 +105,13 @@ template <typename CB1, typename CB2>
 List(CB1, CB2) -> List<CB1, CB2>;
 
 
-template <typename ...Args>
-struct list_adapter<List<Args...>> {
-    using Data = List<Args...>;
+namespace detail {
+// adapters for List and Map, they forward to the provided callbacks
+template <typename Data>
+struct callback_adapter_write {
     Data& data;
 
-    list_adapter(Data& data, size_t len)
+    callback_adapter_write(Data& data, size_t len)
         : data{data}
     {
         data.initCb(len);
@@ -120,13 +121,13 @@ struct list_adapter<List<Args...>> {
         data.eachCb(cb);
     }
 };
-template <typename ...Args>
-struct list_adapter<List<Args...> const> {
-    using Data = List<Args...>;
+
+template <typename Data>
+struct callback_adapter_read {
     Data const& data;
     size_t len;
 
-    list_adapter(Data const& data)
+    callback_adapter_read(Data const& data)
         : data{data}
         , len{data.initCb()}
     {}
@@ -137,7 +138,16 @@ struct list_adapter<List<Args...> const> {
     void visit(auto cb) {
         data.eachCb(cb);
     }
+};
+}
 
+template <typename ...Args>
+struct list_adapter<List<Args...>> : detail::callback_adapter_write<List<Args...>> {
+    using detail::callback_adapter_write<List<Args...>>::callback_adapter_write;
+};
+template <typename ...Args>
+struct list_adapter<List<Args...> const> : detail::callback_adapter_read<List<Args...>> {
+    using detail::callback_adapter_read<List<Args...>>::callback_adapter_read;
 };
 
 template <typename InitCB, typename EachCB>
@@ -150,37 +160,12 @@ template <typename CB1, typename CB2>
 Map(CB1, CB2) -> Map<CB1, CB2>;
 
 template <typename ...Args>
-struct map_adapter<Map<Args...>> {
-    using Data = Map<Args...>;
-    Data& data;
-
-    map_adapter(Data& data, size_t len)
-        : data{data}
-    {
-        data.initCb(len);
-    }
-
-    void visit(auto cb) {
-        data.eachCb(cb);
-    }
+struct map_adapter<Map<Args...>> : detail::callback_adapter_write<Map<Args...>> {
+    using detail::callback_adapter_write<Map<Args...>>::callback_adapter_write;
 };
 template <typename ...Args>
-struct map_adapter<Map<Args...> const> {
-    using Data = Map<Args...>;
-    Data const& data;
-    size_t len;
-
-    map_adapter(Data const& data)
-        : data{data}
-        , len{data.initCb()}
-    {}
-    auto size() const {
-        return len;
-    }
-
-    void visit(auto cb) {
-        data.eachCb(cb);
-    }
+struct map_adapter<Map<Args...> const> : detail::callback_adapter_read<Map<Args...>> {
+    using detail::callback_adapter_read<Map<Args...>>::callback_adapter_read;
 };
 
 
