@@ -69,25 +69,44 @@ template <typename T>
 requires (std::is_same_v<T, __int128_t>
          || std::is_same_v<T, __uint128_t>)
 auto from_string(std::string_view s) -> T {
+    auto fail = [&]() {
+        throw std::runtime_error("invalid 128bit integer \"" + std::string{s} + "\"");
+    };
     T v{0};
 
-    if (s == "0") {
-        return v;
-    }
     bool sign = false;
     auto iter = s.begin();
     auto end  = s.end();
-    if (*iter == '-') {
+    if (iter != end and *iter == '-') {
+        if constexpr (std::is_same_v<T, __uint128_t>) {
+            fail();
+        }
         sign = true;
         ++iter;
     }
+    if (iter == end) {
+        fail();
+    }
     // accumulate negative values directly, -min() is not representable
     while (iter != end) {
-        if (sign) {
-            v = v * 10 - (*iter - '0');
-        } else {
-            v = v * 10 + (*iter - '0');
+        if (*iter < '0' or *iter > '9') {
+            fail();
         }
+        auto d = static_cast<T>(*iter - '0');
+        if constexpr (std::is_same_v<T, __int128_t>) {
+            if (sign) {
+                if (v < (std::numeric_limits<T>::min() + d) / 10) {
+                    fail();
+                }
+                v = v * 10 - d;
+                ++iter;
+                continue;
+            }
+        }
+        if (v > (std::numeric_limits<T>::max() - d) / 10) {
+            fail();
+        }
+        v = v * 10 + d;
         ++iter;
     }
     return v;
