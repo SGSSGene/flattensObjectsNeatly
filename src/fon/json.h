@@ -269,7 +269,18 @@ auto deserialize(Json::Value root) -> T {
                 auto members = top.getMemberNames();
                 auto iter = begin(members);
                 adapter.visit([&](auto& key, auto& value) {
-                    auto g = StackGuard{nodeStack, *iter};
+                    // json keys are always strings, arithmetic keys must be parsed
+                    auto keyNode = Json::Value{*iter};
+                    if constexpr (std::is_arithmetic_v<std::remove_cvref_t<decltype(key)>>) {
+                        auto builder = Json::CharReaderBuilder{};
+                        builder["failIfExtra"] = true;
+                        auto reader = std::unique_ptr<Json::CharReader>{builder.newCharReader()};
+                        auto errs = std::string{};
+                        if (!reader->parse(iter->data(), iter->data() + iter->size(), &keyNode, &errs)) {
+                            throw json_error("invalid map key \"" + *iter + "\"", top);
+                        }
+                    }
+                    auto g = StackGuard{nodeStack, keyNode};
                     visitor % key;
                     g.reset(top[*iter]);
                     visitor % value;

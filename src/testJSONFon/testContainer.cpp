@@ -439,3 +439,23 @@ TEST_CASE("test json deserialization of std::chrono::duration", "[json][std][chr
     auto data = fon::json::deserialize<duration>(node);
     REQUIRE(data == (42ms - 20ms));
 }
+
+TEST_CASE("test json roundtrip of std::map with integer keys", "[json][std][map][serialize][deserialize]") {
+    auto data = std::map<int32_t, int32_t>{{-1, 10}, {2, 20}, {300, 30}};
+    auto node = fon::json::serialize(data);
+    REQUIRE(node.isObject());
+    CHECK(node["-1"].asInt() == 10);
+
+    auto res = fon::json::deserialize<std::map<int32_t, int32_t>>(node);
+    CHECK(res == data);
+}
+
+TEST_CASE("test json deserialization of std::map with invalid integer keys", "[json][std][map][deserialize]") {
+    auto node = Json::Value{Json::objectValue};
+    node["1x"] = 10;
+    CHECK_THROWS(fon::json::deserialize<std::map<int32_t, int32_t>>(node));
+
+    auto node2 = Json::Value{Json::objectValue};
+    node2["300"] = 10;
+    CHECK_THROWS(fon::json::deserialize<std::map<int8_t, int32_t>>(node2));
+}
