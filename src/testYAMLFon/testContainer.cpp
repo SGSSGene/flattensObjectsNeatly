@@ -502,3 +502,34 @@ TEST_CASE("test yaml roundtrip of containers with move-only elements", "[yaml][s
     auto set2 = fon::yaml::deserialize<std::set<UPtr>>(fon::yaml::serialize(set));
     CHECK(values(set2) == std::vector<int32_t>{10});
 }
+
+namespace {
+struct MapCtorOnlyyaml {
+    int32_t x;
+    explicit MapCtorOnlyyaml(fon::ctor) : x{-1} {}
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"] % self.x;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of std::map with ctor-only values", "[yaml][std][map][serialize][deserialize]") {
+    auto data = std::map<int32_t, MapCtorOnlyyaml>{};
+    data.emplace(1, MapCtorOnlyyaml{fon::ctor{}}).first->second.x = 10;
+    auto res = fon::yaml::deserialize<std::map<int32_t, MapCtorOnlyyaml>>(fon::yaml::serialize(data));
+    REQUIRE(res.size() == 1);
+    CHECK(res.at(1).x == 10);
+
+    auto udata = std::unordered_map<int32_t, MapCtorOnlyyaml>{};
+    udata.emplace(2, MapCtorOnlyyaml{fon::ctor{}}).first->second.x = 20;
+    auto ures = fon::yaml::deserialize<std::unordered_map<int32_t, MapCtorOnlyyaml>>(fon::yaml::serialize(udata));
+    REQUIRE(ures.size() == 1);
+    CHECK(ures.at(2).x == 20);
+}
+
+TEST_CASE("test yaml deserialization of std::map with duplicate keys", "[yaml][std][map][deserialize]") {
+    auto node = YAML::Load("{1: 10, 01: 20}");
+    CHECK_THROWS((fon::yaml::deserialize<std::map<int32_t, int32_t>>(node)));
+    CHECK_THROWS((fon::yaml::deserialize<std::unordered_map<int32_t, int32_t>>(node)));
+}

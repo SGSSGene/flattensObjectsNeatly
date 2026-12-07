@@ -5,6 +5,7 @@
 #include "../proxy.h"
 
 #include <unordered_map>
+#include <stdexcept>
 #include <utility>
 
 namespace fon {
@@ -18,10 +19,12 @@ struct proxy<std::unordered_map<Key, Value, Args...>> {
             self.clear();
         }, [&](auto& cb) { // write each element
             for (size_t i{0}; i < totalCount; ++i) {
-                Key key;
-                Value value;
+                auto key   = getEmpty<Key>();
+                auto value = getEmpty<Value>();
                 cb(key, value);
-                self.try_emplace(std::move(key), std::move(value));
+                if (!self.try_emplace(std::move(key), std::move(value)).second) {
+                    throw std::runtime_error("duplicate key in map");
+                }
             }
         }};
     }

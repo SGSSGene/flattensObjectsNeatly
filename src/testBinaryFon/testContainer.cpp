@@ -884,3 +884,36 @@ TEST_CASE("test binary roundtrip of containers with move-only elements", "[binar
     auto set2 = fon::binary::deserialize<std::set<UPtr>>(fon::binary::serialize(set));
     CHECK(values(set2) == std::vector<int32_t>{10});
 }
+
+namespace {
+struct MapCtorOnlybinary {
+    int32_t x;
+    explicit MapCtorOnlybinary(fon::ctor) : x{-1} {}
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"] % self.x;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of std::map with ctor-only values", "[binary][std][map][serialize][deserialize]") {
+    auto data = std::map<int32_t, MapCtorOnlybinary>{};
+    data.emplace(1, MapCtorOnlybinary{fon::ctor{}}).first->second.x = 10;
+    auto res = fon::binary::deserialize<std::map<int32_t, MapCtorOnlybinary>>(fon::binary::serialize(data));
+    REQUIRE(res.size() == 1);
+    CHECK(res.at(1).x == 10);
+
+    auto udata = std::unordered_map<int32_t, MapCtorOnlybinary>{};
+    udata.emplace(2, MapCtorOnlybinary{fon::ctor{}}).first->second.x = 20;
+    auto ures = fon::binary::deserialize<std::unordered_map<int32_t, MapCtorOnlybinary>>(fon::binary::serialize(udata));
+    REQUIRE(ures.size() == 1);
+    CHECK(ures.at(2).x == 20);
+}
+
+TEST_CASE("test binary deserialization of std::map with duplicate keys", "[binary][std][map][deserialize]") {
+    auto input = fon::binary::serialize(std::map<int32_t, int32_t>{{1, 10}, {2, 20}});
+    REQUIRE(input.size() == sizeof(size_t) + 4 * sizeof(int32_t));
+    input[sizeof(size_t) + 2 * sizeof(int32_t)] = std::byte{0x01}; // second key 2 -> 1
+    CHECK_THROWS_AS((fon::binary::deserialize<std::map<int32_t, int32_t>>(input)), std::runtime_error);
+    CHECK_THROWS_AS((fon::binary::deserialize<std::unordered_map<int32_t, int32_t>>(input)), std::runtime_error);
+}

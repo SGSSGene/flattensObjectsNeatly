@@ -525,3 +525,44 @@ TEST_CASE("test json roundtrip of containers with move-only elements", "[json][s
     auto set2 = fon::json::deserialize<std::set<UPtr>>(fon::json::serialize(set));
     CHECK(values(set2) == std::vector<int32_t>{10});
 }
+
+namespace {
+struct MapCtorOnlyjson {
+    int32_t x;
+    explicit MapCtorOnlyjson(fon::ctor) : x{-1} {}
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"] % self.x;
+    }
+};
+}
+
+TEST_CASE("test json roundtrip of std::map with ctor-only values", "[json][std][map][serialize][deserialize]") {
+    auto data = std::map<int32_t, MapCtorOnlyjson>{};
+    data.emplace(1, MapCtorOnlyjson{fon::ctor{}}).first->second.x = 10;
+    auto res = fon::json::deserialize<std::map<int32_t, MapCtorOnlyjson>>(fon::json::serialize(data));
+    REQUIRE(res.size() == 1);
+    CHECK(res.at(1).x == 10);
+
+    auto udata = std::unordered_map<int32_t, MapCtorOnlyjson>{};
+    udata.emplace(2, MapCtorOnlyjson{fon::ctor{}}).first->second.x = 20;
+    auto ures = fon::json::deserialize<std::unordered_map<int32_t, MapCtorOnlyjson>>(fon::json::serialize(udata));
+    REQUIRE(ures.size() == 1);
+    CHECK(ures.at(2).x == 20);
+}
+
+TEST_CASE("test json deserialization of std::map with duplicate keys", "[json][std][map][deserialize]") {
+    auto node = Json::Value{Json::objectValue};
+    node["1"]   = 10;
+    node["1.0"] = 20;
+    CHECK_THROWS((fon::json::deserialize<std::map<int32_t, int32_t>>(node)));
+    CHECK_THROWS((fon::json::deserialize<std::unordered_map<int32_t, int32_t>>(node)));
+}
+
+TEST_CASE("test json deserialization of std::map with null values", "[json][std][map][deserialize]") {
+    auto node = Json::Value{Json::objectValue};
+    node["1"] = Json::Value{};
+    auto res = fon::json::deserialize<std::map<int32_t, int32_t>>(node);
+    REQUIRE(res.size() == 1);
+    CHECK(res.at(1) == 0);
+}
