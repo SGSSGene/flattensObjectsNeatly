@@ -440,3 +440,8 @@ TEST_CASE("test yaml deserialization of std::chrono::duration", "[yaml][std][chr
     auto data = fon::yaml::deserialize<duration>(node);
     REQUIRE(data == (42ms - 20ms));
 }
+
+TEST_CASE("test yaml deserialization of std::variant with invalid index", "[yaml][std][variant][deserialize]") {
+    auto node = YAML::Load("{0: 3, 1: true}");
+    CHECK_THROWS((fon::yaml::deserialize<std::variant<std::string, int32_t, bool>>(node)));
+}

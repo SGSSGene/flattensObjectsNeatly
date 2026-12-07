@@ -459,3 +459,10 @@ TEST_CASE("test json deserialization of std::map with invalid integer keys", "[j
     node2["300"] = 10;
     CHECK_THROWS(fon::json::deserialize<std::map<int8_t, int32_t>>(node2));
 }
+
+TEST_CASE("test json deserialization of std::variant with invalid index", "[json][std][variant][deserialize]") {
+    auto node = Json::Value{Json::objectValue};
+    node["0"] = 3;
+    node["1"] = true;
+    CHECK_THROWS((fon::json::deserialize<std::variant<std::string, int32_t, bool>>(node)));
+}

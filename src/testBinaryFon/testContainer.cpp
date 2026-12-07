@@ -815,3 +815,13 @@ TEST_CASE("test binary deserialization of std::chrono::duration", "[yaml][std][c
     auto expected = 42ms - 20ms;
     REQUIRE(data == expected);
 }
+
+TEST_CASE("test binary deserialization of std::variant with invalid index", "[binary][std][variant][deserialize]") {
+    auto input = std::vector<std::byte>{
+        std::byte{0x00},                                                    // map[0].key
+        std::byte{0x03},                                                    // map[0].value (invalid index)
+        std::byte{0x01},                                                    // map[1].key
+        std::byte{0x01},                                                    // map[1].value
+    };
+    CHECK_THROWS_AS((fon::binary::deserialize<std::variant<std::string, int32_t, bool>>(input)), std::runtime_error);
+}

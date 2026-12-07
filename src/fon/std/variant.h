@@ -4,12 +4,16 @@
 
 #include "../proxy.h"
 
+#include <stdexcept>
+#include <string>
 #include <variant>
 
 namespace fon {
 
 template <typename ...Args>
 struct proxy<std::variant<Args...>> {
+    static_assert(sizeof...(Args) <= 256, "fon: std::variant with more than 256 alternatives is not supported (index is stored as uint8_t)");
+
     static constexpr uint8_t Index = uint8_t{0};
     static constexpr uint8_t Value = uint8_t{1};
 
@@ -30,6 +34,8 @@ struct proxy<std::variant<Args...>> {
             } else {
                 reflect_impl<N+1>(visitor, self, index);
             }
+        } else {
+            throw std::runtime_error("invalid std::variant index " + std::to_string(index));
         }
     }
 
