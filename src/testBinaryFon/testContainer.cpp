@@ -917,3 +917,10 @@ TEST_CASE("test binary deserialization of std::map with duplicate keys", "[binar
     CHECK_THROWS_AS((fon::binary::deserialize<std::map<int32_t, int32_t>>(input)), std::runtime_error);
     CHECK_THROWS_AS((fon::binary::deserialize<std::unordered_map<int32_t, int32_t>>(input)), std::runtime_error);
 }
+
+TEST_CASE("test binary roundtrip of non-ascii std::filesystem::path", "[binary][std][filesystem][path][serialize][deserialize]") {
+    auto data = std::filesystem::path{u8"dir/über/日本.txt"};
+    auto res = fon::binary::deserialize<std::filesystem::path>(fon::binary::serialize(data));
+    CHECK(res == data);
+    CHECK(res.u8string() == u8"dir/über/日本.txt");
+}

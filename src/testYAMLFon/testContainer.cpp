@@ -533,3 +533,10 @@ TEST_CASE("test yaml deserialization of std::map with duplicate keys", "[yaml][s
     CHECK_THROWS((fon::yaml::deserialize<std::map<int32_t, int32_t>>(node)));
     CHECK_THROWS((fon::yaml::deserialize<std::unordered_map<int32_t, int32_t>>(node)));
 }
+
+TEST_CASE("test yaml roundtrip of non-ascii std::filesystem::path", "[yaml][std][filesystem][path][serialize][deserialize]") {
+    auto data = std::filesystem::path{u8"dir/über/日本.txt"};
+    auto res = fon::yaml::deserialize<std::filesystem::path>(fon::yaml::serialize(data));
+    CHECK(res == data);
+    CHECK(res.u8string() == u8"dir/über/日本.txt");
+}

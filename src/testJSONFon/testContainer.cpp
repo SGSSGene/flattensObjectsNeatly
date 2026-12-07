@@ -566,3 +566,15 @@ TEST_CASE("test json deserialization of std::map with null values", "[json][std]
     REQUIRE(res.size() == 1);
     CHECK(res.at(1) == 0);
 }
+
+TEST_CASE("test json roundtrip of non-ascii std::filesystem::path", "[json][std][filesystem][path][serialize][deserialize]") {
+    auto data = std::filesystem::path{u8"dir/über/日本.txt"};
+    auto res = fon::json::deserialize<std::filesystem::path>(fon::json::serialize(data));
+    CHECK(res == data);
+    CHECK(res.u8string() == u8"dir/über/日本.txt");
+}
+
+TEST_CASE("test json serialization of std::filesystem::path as utf8", "[json][std][filesystem][path][serialize]") {
+    auto node = fon::json::serialize(std::filesystem::path{u8"über"});
+    CHECK(node.asString() == "\xc3\xbc" "ber");
+}
