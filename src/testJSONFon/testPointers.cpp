@@ -198,3 +198,23 @@ TEST_CASE("test json roundtrip of raw pointers into string keyed maps and pairs"
     CHECK(res.ptrM == &res.m.at("b"));
     CHECK(res.ptrP == &res.p.second);
 }
+
+namespace {
+struct JsonNullPtr {
+    int32_t* ptr{};
+    int32_t x{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+        visitor["x"]   % self.x;
+    }
+};
+}
+
+TEST_CASE("test json roundtrip of null raw pointers", "[json][raw][pointer][serialize][deserialize]") {
+    auto node = fon::json::serialize(JsonNullPtr{nullptr, 42});
+    CHECK(node["ptr"].isNull());
+    auto res = fon::json::deserialize<JsonNullPtr>(node);
+    CHECK(res.ptr == nullptr);
+    CHECK(res.x == 42);
+}

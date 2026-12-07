@@ -51,13 +51,15 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
 
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
 
+        // visits obj with an empty top and returns the result, without copying the parent
         auto stackVisit = [&](auto& obj) {
-            Json::Value a = top;
-            top.clear();
+            Json::Value parent;
+            parent.swap(top);
             visitor % obj;
-            Json::Value b = top;
-            top.swap(a);
-            return b;
+            Json::Value child;
+            child.swap(top);
+            top.swap(parent);
+            return child;
         };
 
         // Interpret int8_t and uint8_t as ints not chars
@@ -92,7 +94,7 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
             top = Json::arrayValue;
             adapter.visit([&](size_t /*key*/, auto& value) {
                 auto right = stackVisit(value);
-                top.append(right);
+                top.append(std::move(right));
             });
         } else if constexpr (fon::has_map_adapter_v<ValueT>) {
             auto adapter = fon::map_adapter{obj};
@@ -100,14 +102,14 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
             adapter.visit([&](auto& key, auto& value) {
                 auto left  = stackVisit(key);
                 auto right = stackVisit(value);
-                top[left.asString()] = right;
+                top[left.asString()] = std::move(right);
             });
         } else if constexpr (fon::has_struct_adapter_v<ValueT>) {
             auto adapter = fon::struct_adapter{obj};
             top = Json::objectValue;
             adapter.visit([&](auto& key, auto& value) {
                 auto right = stackVisit(value);
-                top[to_json_key(key)] = right;
+                top[to_json_key(key)] = std::move(right);
             }, [&](auto& value) {
                 top = stackVisit(value);
             });
@@ -140,18 +142,21 @@ struct json_error : std::runtime_error {
     {}
 };
 
+// keeps pointers to the visited nodes, the nodes must outlive the guard
 struct StackGuard final {
-    std::vector<Json::Value>& stack;
+    std::vector<Json::Value const*>& stack;
 
-    StackGuard(std::vector<Json::Value>& stack, Json::Value n)
+    StackGuard(std::vector<Json::Value const*>& stack, Json::Value const& n)
         : stack{stack}
     {
-        stack.push_back(n);
+        stack.push_back(&n);
     }
-    void reset(Json::Value n) {
+    StackGuard(std::vector<Json::Value const*>& stack, Json::Value&& n) = delete;
+    void reset(Json::Value const& n) {
         stack.pop_back();
-        stack.push_back(n);
+        stack.push_back(&n);
     }
+    void reset(Json::Value&& n) = delete;
     ~StackGuard() {
         stack.pop_back();
     }
@@ -161,11 +166,11 @@ template <typename T>
 auto deserialize(Json::Value root) -> T {
 
     auto res = getEmpty<T>();
-    std::vector<Json::Value> nodeStack{root};
+    std::vector<Json::Value const*> nodeStack{&root};
 
     std::vector<std::function<void()>> fixPointers;
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
-        auto top = nodeStack.back();
+        auto const& top = *nodeStack.back();
 
         if (top.isNull()) {
             return;
