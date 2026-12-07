@@ -46,9 +46,11 @@ auto serialize(T const& _input) -> YAML::Node {
         if constexpr (std::is_same_v<ValueT, int8_t>
                     or std::is_same_v<ValueT, uint8_t>) {
             top = static_cast<int16_t>(obj);
+#ifdef __SIZEOF_INT128__
         } else if constexpr (std::is_same_v<ValueT, __int128_t>
                              or std::is_same_v<ValueT, __uint128_t>) {
             top = fon::detail::to_string(obj);
+#endif
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>
                       or std::is_same_v<YAML::Node, ValueT>) {
@@ -146,9 +148,11 @@ auto deserialize(YAML::Node root) -> T {
                         throw std::runtime_error("value out of range");
                     }
                     obj = v;
+#ifdef __SIZEOF_INT128__
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
                                      or std::is_same_v<ValueT, __uint128_t>) {
                     obj = fon::detail::from_string<ValueT>(top.as<std::string>());
+#endif
                 } else {
                     // !TODO no check, we just hope it works
                     obj = top.template as<ValueT>();

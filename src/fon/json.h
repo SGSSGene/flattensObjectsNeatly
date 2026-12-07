@@ -67,10 +67,12 @@ auto serialize(T const& _input) -> Json::Value {
         if constexpr (std::is_same_v<ValueT, int8_t>
                     or std::is_same_v<ValueT, uint8_t>) {
             top = static_cast<int16_t>(obj);
+#ifdef __SIZEOF_INT128__
         } else if constexpr (std::is_same_v<ValueT, __int128_t>
                              or std::is_same_v<ValueT, __uint128_t>) {
             // Json::Value has no 128bit integers, store them as string
             top = fon::detail::to_string(obj);
+#endif
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>
                       or std::is_same_v<Json::Value, ValueT>) {
@@ -195,9 +197,11 @@ auto deserialize(Json::Value root) -> T {
                                      and sizeof(ValueT) == sizeof(uint64_t)) {
                     // uint64_t, unsigned long, unsigned long long
                     obj = static_cast<ValueT>(top.asUInt64());
+#ifdef __SIZEOF_INT128__
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
                                      or std::is_same_v<ValueT, __uint128_t>) {
                     obj = fon::detail::from_string<ValueT>(top.asString());
+#endif
                 } else if constexpr (std::is_same_v<ValueT, float>) {
                     obj = top.asFloat();
                 } else if constexpr (std::is_same_v<ValueT, double>) {

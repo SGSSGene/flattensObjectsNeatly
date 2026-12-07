@@ -434,6 +434,7 @@ TEST_CASE("test yaml deserialization of uint64_t", "[yaml][uint64_t][deserialize
     }
 }
 
+#ifdef __SIZEOF_INT128__
 TEST_CASE("test yaml roundtrip of 128bit integers", "[yaml][int128][serialize][deserialize]") {
     auto values = std::vector<__int128_t>{
         0, 1, -1,
@@ -462,3 +463,4 @@ TEST_CASE("test yaml roundtrip of 128bit integers", "[yaml][int128][serialize][d
     CHECK(fon::yaml::deserialize<__int128_t>(YAML::Load("42")) == 42);
     CHECK_THROWS(fon::yaml::deserialize<__int128_t>(YAML::Load("abc")));
 }
+#endif

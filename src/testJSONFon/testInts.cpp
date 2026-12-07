@@ -434,6 +434,7 @@ TEST_CASE("test json deserialization of uint64_t", "[json][uint64_t][deserialize
     }
 }
 
+#ifdef __SIZEOF_INT128__
 TEST_CASE("test json roundtrip of 128bit integers", "[json][int128][serialize][deserialize]") {
     auto values = std::vector<__int128_t>{
         0, 1, -1,
@@ -461,7 +462,9 @@ TEST_CASE("test json roundtrip of 128bit integers", "[json][int128][serialize][d
     CHECK(fon::json::serialize(std::numeric_limits<__uint128_t>::max()).asString() == "340282366920938463463374607431768211455");
     CHECK(fon::json::serialize(std::numeric_limits<__int128_t>::min()).asString() == "-170141183460469231731687303715884105728");
 }
+#endif
 
+#ifdef __SIZEOF_INT128__
 TEST_CASE("test json deserialization of invalid 128bit integers", "[json][int128][deserialize]") {
     for (auto s : {"", "-", "abc", "12a", "+1", " 1", "1.5",
                    "170141183460469231731687303715884105728",    // max + 1
@@ -477,6 +480,7 @@ TEST_CASE("test json deserialization of invalid 128bit integers", "[json][int128
     CHECK(fon::json::deserialize<__int128_t>(Json::Value{"-0"}) == 0);
     CHECK(fon::json::deserialize<__int128_t>(Json::Value{"007"}) == 7);
 }
+#endif
 
 TEST_CASE("test json roundtrip of char and platform dependent integer types", "[json][int][char][serialize][deserialize]") {
     auto roundtrip = [](auto v) {
