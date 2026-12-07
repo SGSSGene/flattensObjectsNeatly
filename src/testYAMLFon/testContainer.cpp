@@ -450,3 +450,12 @@ TEST_CASE("test yaml deserialization of std::array with wrong length", "[yaml][s
     CHECK_THROWS((fon::yaml::deserialize<std::array<int32_t, 3>>(YAML::Load("[1, 2, 3, 4]"))));
     CHECK_THROWS((fon::yaml::deserialize<std::array<int32_t, 3>>(YAML::Load("[1, 2]"))));
 }
+
+TEST_CASE("test yaml roundtrip of std::vector<bool>", "[yaml][std][vector][bool][serialize][deserialize]") {
+    auto data = std::vector<bool>{true, false, false, true, true};
+    auto res = fon::yaml::deserialize<std::vector<bool>>(fon::yaml::serialize(data));
+    CHECK(res == data);
+
+    auto empty = std::vector<bool>{};
+    CHECK(fon::yaml::deserialize<std::vector<bool>>(fon::yaml::serialize(empty)).empty());
+}

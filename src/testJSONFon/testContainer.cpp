@@ -473,3 +473,12 @@ TEST_CASE("test json deserialization of std::array with wrong length", "[json][s
     CHECK_THROWS((fon::json::deserialize<std::array<int32_t, 3>>(longer)));
     CHECK_THROWS((fon::json::deserialize<std::array<int32_t, 3>>(shorter)));
 }
+
+TEST_CASE("test json roundtrip of std::vector<bool>", "[json][std][vector][bool][serialize][deserialize]") {
+    auto data = std::vector<bool>{true, false, false, true, true};
+    auto res = fon::json::deserialize<std::vector<bool>>(fon::json::serialize(data));
+    CHECK(res == data);
+
+    auto empty = std::vector<bool>{};
+    CHECK(fon::json::deserialize<std::vector<bool>>(fon::json::serialize(empty)).empty());
+}

@@ -832,3 +832,12 @@ TEST_CASE("test binary deserialization of std::array with wrong length", "[binar
     CHECK_THROWS_AS((fon::binary::deserialize<std::array<int32_t, 3>>(longer)), std::runtime_error);
     CHECK_THROWS_AS((fon::binary::deserialize<std::array<int32_t, 3>>(shorter)), std::runtime_error);
 }
+
+TEST_CASE("test binary roundtrip of std::vector<bool>", "[binary][std][vector][bool][serialize][deserialize]") {
+    auto data = std::vector<bool>{true, false, false, true, true};
+    auto res = fon::binary::deserialize<std::vector<bool>>(fon::binary::serialize(data));
+    CHECK(res == data);
+
+    auto empty = std::vector<bool>{};
+    CHECK(fon::binary::deserialize<std::vector<bool>>(fon::binary::serialize(empty)).empty());
+}
