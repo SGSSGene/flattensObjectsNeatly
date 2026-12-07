@@ -166,3 +166,33 @@ TEST_CASE("test yaml deserialization of raw pointers inside map values", "[yaml]
     REQUIRE(res.items.size() == 1);
     REQUIRE(res.items.at(1).ptr == &res.x);
 }
+
+namespace {
+struct PtrIntoKeyed {
+    std::map<std::string, int32_t> m;
+    std::pair<int32_t, int32_t> p{};
+    int32_t* ptrM{};
+    int32_t* ptrP{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["m"]    % self.m;
+        visitor["p"]    % self.p;
+        visitor["ptrM"] % self.ptrM;
+        visitor["ptrP"] % self.ptrP;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of raw pointers into string keyed maps and pairs", "[yaml][std][map][pair][raw][pointer][serialize][deserialize]") {
+    auto data = PtrIntoKeyed{};
+    data.m = {{"a", 1}, {"b", 2}};
+    data.p = {3, 4};
+    data.ptrM = &data.m["b"];
+    data.ptrP = &data.p.second;
+
+    auto input = fon::yaml::serialize(data);
+    auto res = fon::yaml::deserialize<PtrIntoKeyed>(input);
+    REQUIRE(res.m.size() == 2);
+    CHECK(res.ptrM == &res.m.at("b"));
+    CHECK(res.ptrP == &res.p.second);
+}
