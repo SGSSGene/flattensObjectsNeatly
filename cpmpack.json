@@ -10,7 +10,7 @@
         "name": "FON_BUILD_DEMO",
         "description": "build demonstrators for this project",
         "default": "${PROJECT_IS_TOP_LEVEL}"
-    },
+    }
   ],
   "translationsets": [
     {
@@ -20,7 +20,7 @@
       "dependencies": [
         "reflect::reflect",
         "yaml-cpp",
-        "jsoncpp_static",
+        "jsoncpp_static"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "test": true,
       "dependencies": [
         "fon::fon",
-        "Catch2::Catch2WithMain",
+        "Catch2::Catch2WithMain"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "test": true,
       "dependencies": [
         "fon::fon",
-        "Catch2::Catch2WithMain",
+        "Catch2::Catch2WithMain"
       ]
     },
     {
@@ -50,7 +50,7 @@
       "test": true,
       "dependencies": [
         "fon::fon",
-        "Catch2::Catch2WithMain",
+        "Catch2::Catch2WithMain"
       ]
     },
     {
@@ -58,9 +58,9 @@
       "name": "exampleFon",
       "type": "executable",
       "dependencies": [
-        "fon::fon",
+        "fon::fon"
       ]
-    },
+    }
 
   ],
   "packages": [
@@ -82,7 +82,7 @@
         "add_library(reflect::reflect ALIAS reflect)",
         "install(FILES ${CPM_CURRENT_SOURCE_DIR}/reflect DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})",
         "install(TARGETS reflect EXPORT reflect)",
-        "install(EXPORT reflect FILE reflect.cmake DESTINATION ${CMAKE_INSTALL_DATADIR}/cmake/reflect NAMESPACE reflect::)",
+        "install(EXPORT reflect FILE reflect.cmake DESTINATION ${CMAKE_INSTALL_DATADIR}/cmake/reflect NAMESPACE reflect::)"
       ]
     },
     {
@@ -91,7 +91,7 @@
       "github_repository": "jbeder/yaml-cpp",
       "git_tag": "yaml-cpp-{VERSION}",
       "options": [
-        "YAML_CPP_INSTALL ON",
+        "YAML_CPP_INSTALL ON"
       ]
     },
     {
