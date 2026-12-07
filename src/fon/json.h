@@ -76,16 +76,15 @@ auto serialize(T const& _input) -> Json::Value {
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>
                       or std::is_same_v<Json::Value, ValueT>) {
-            if constexpr (std::is_same_v<long long, ValueT>) {
-                []<bool flag = false>() { // convert long long to int64_t
-                    static_assert(sizeof(long long) == sizeof(int64_t), "long long and int64_t must have the same size");
-                }();
-                top = int64_t(obj);
-            } else if constexpr (std::is_same_v<unsigned long long, ValueT>) {
-                []<bool flag = false>() { // convert long long to int64_t
-                    static_assert(sizeof(unsigned long long) == sizeof(uint64_t), "unsigned long long and uint64_t must have the same size");
-                }();
-                top = uint64_t(obj);
+            if constexpr (std::is_integral_v<ValueT> and not std::is_same_v<ValueT, bool>) {
+                // Json::Value has no constructor for every integer type (e.g. long on
+                // 32-bit or Windows, long long, char), convert to 64bit explicitly
+                static_assert(sizeof(ValueT) <= sizeof(int64_t), "integer type too large for json");
+                if constexpr (std::is_signed_v<ValueT>) {
+                    top = Json::Int64(obj);
+                } else {
+                    top = Json::UInt64(obj);
+                }
             } else {
                 top = obj;
             }
