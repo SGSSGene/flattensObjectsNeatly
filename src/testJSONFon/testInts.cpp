@@ -477,3 +477,31 @@ TEST_CASE("test json deserialization of invalid 128bit integers", "[json][int128
     CHECK(fon::json::deserialize<__int128_t>(Json::Value{"-0"}) == 0);
     CHECK(fon::json::deserialize<__int128_t>(Json::Value{"007"}) == 7);
 }
+
+TEST_CASE("test json roundtrip of char and platform dependent integer types", "[json][int][char][serialize][deserialize]") {
+    auto roundtrip = [](auto v) {
+        using T = decltype(v);
+        return fon::json::deserialize<T>(fon::json::serialize(v));
+    };
+    auto checkLimits = [&](auto v) {
+        using T = decltype(v);
+        CHECK(roundtrip(v) == v);
+        CHECK(roundtrip(std::numeric_limits<T>::min()) == std::numeric_limits<T>::min());
+        CHECK(roundtrip(std::numeric_limits<T>::max()) == std::numeric_limits<T>::max());
+    };
+    checkLimits(char{'a'});
+    checkLimits(static_cast<signed char>(-5));
+    checkLimits(static_cast<unsigned char>(200));
+    checkLimits(wchar_t{L'x'});
+    checkLimits(char8_t{u8'a'});
+    checkLimits(char16_t{u'ü'});
+    checkLimits(char32_t{U'\U0001F600'});
+    checkLimits(short{-300});
+    checkLimits(long{-70000});
+    checkLimits(70000UL);
+    checkLimits(-1LL);
+    checkLimits(1ULL);
+
+    CHECK_THROWS(fon::json::deserialize<char>(Json::Value{1000}));
+    CHECK_THROWS(fon::json::deserialize<char16_t>(Json::Value{-1}));
+}

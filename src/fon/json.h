@@ -176,29 +176,26 @@ auto deserialize(Json::Value root) -> T {
                 obj = top;
             } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>) {
-                if constexpr (std::is_same_v<ValueT, int8_t>
-                              or std::is_same_v<ValueT, uint8_t>
-                              or std::is_same_v<ValueT, int16_t>
-                              or std::is_same_v<ValueT, uint16_t>
-                              or std::is_same_v<ValueT, int32_t>
-                              or std::is_same_v<ValueT, uint32_t>) {
+                if constexpr (std::is_same_v<ValueT, bool>) {
+                    obj = top.asBool();
+                } else if constexpr (std::is_integral_v<ValueT>
+                                     and sizeof(ValueT) < sizeof(int64_t)) {
+                    // all smaller integer types, including char, wchar_t, char8_t, ...
                     auto v = top.asInt64();
                     if (v < std::numeric_limits<ValueT>::min() or v > std::numeric_limits<ValueT>::max()) {
                         throw std::runtime_error("value out of range");
                     }
-                    obj = v;
-                } else if constexpr (std::is_same_v<ValueT, int64_t>
-                                     or std::is_same_v<ValueT, long long>) {
-                    []<bool flag = false>() { // convert long long to int64_t
-                        static_assert(sizeof(long long) == sizeof(int64_t), "long long and int64_t must have the same size");
-                    }();
-                    obj = top.asInt64();
-                } else if constexpr (std::is_same_v<ValueT, uint64_t>
-                                     or std::is_same_v<ValueT, unsigned long long>) {
-                    []<bool flag = false>() { // convert long long to int64_t
-                        static_assert(sizeof(unsigned long long) == sizeof(uint64_t), "unsigned long long and uint64_t must have the same size");
-                    }();
-                    obj = top.asUInt64();
+                    obj = static_cast<ValueT>(v);
+                } else if constexpr (std::is_integral_v<ValueT>
+                                     and std::is_signed_v<ValueT>
+                                     and sizeof(ValueT) == sizeof(int64_t)) {
+                    // int64_t, long, long long
+                    obj = static_cast<ValueT>(top.asInt64());
+                } else if constexpr (std::is_integral_v<ValueT>
+                                     and std::is_unsigned_v<ValueT>
+                                     and sizeof(ValueT) == sizeof(uint64_t)) {
+                    // uint64_t, unsigned long, unsigned long long
+                    obj = static_cast<ValueT>(top.asUInt64());
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
                                      or std::is_same_v<ValueT, __uint128_t>) {
                     obj = fon::detail::from_string<ValueT>(top.asString());
@@ -206,8 +203,6 @@ auto deserialize(Json::Value root) -> T {
                     obj = top.asFloat();
                 } else if constexpr (std::is_same_v<ValueT, double>) {
                     obj = top.asDouble();
-                } else if constexpr (std::is_same_v<ValueT, bool>) {
-                    obj = top.asBool();
                 } else if constexpr (std::is_same_v<ValueT, std::string>) {
                     obj = top.asString();
                 } else {
