@@ -78,3 +78,32 @@ TEST_CASE("test json deserialization of maps with structs using reflect", "[json
     REQUIRE(data.infos.at("k1").x == 10);
     REQUIRE(data.infos.at("k2").x == 20);
 }
+
+namespace {
+struct ErrorPath {
+    std::vector<int8_t> list;
+    std::map<std::string, int32_t> map;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["list"] % self.list;
+        visitor["map"]  % self.map;
+    }
+};
+auto parseJson(std::string const& text) -> Json::Value {
+    auto node = Json::Value{};
+    auto reader = std::unique_ptr<Json::CharReader>{Json::CharReaderBuilder{}.newCharReader()};
+    std::string errs;
+    REQUIRE(reader->parse(text.data(), text.data() + text.size(), &node, &errs));
+    return node;
+}
+}
+
+TEST_CASE("test json deserialization errors report the path", "[json][error][deserialize]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto node = parseJson(R"({"list": [1, 2, 300], "map": {}})");
+    CHECK_THROWS_WITH(fon::json::deserialize<ErrorPath>(node),
+                      ContainsSubstring("\"/list/2\"") && ContainsSubstring("value out of range") && ContainsSubstring("offset 16"));
+
+    auto node2 = parseJson(R"({"list": [], "map": {"k": "abc"}})");
+    CHECK_THROWS_WITH(fon::json::deserialize<ErrorPath>(node2), ContainsSubstring("\"/map/k\""));
+}

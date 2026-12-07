@@ -132,9 +132,11 @@ auto serialize(T const& _input) -> Json::Value {
 
 
 struct json_error : std::runtime_error {
-    json_error(std::string s, Json::Value const& /*node*/)
-        : runtime_error{s}
-//        : runtime_error(s + " in line " + std::to_string(node.Mark().line) + ":" + std::to_string(node.Mark().column) + " (" + std::to_string(node.Mark().pos) + ")")
+    // node offsets are only known if the node was parsed from text
+    json_error(std::string s, Json::Value const& node)
+        : runtime_error{node.getOffsetLimit() > 0
+                        ? s + " (offset " + std::to_string(node.getOffsetStart()) + ")"
+                        : s}
     {}
 };
 
@@ -165,6 +167,7 @@ auto deserialize(Json::Value root) -> T {
     std::vector<Json::Value const*> nodeStack{&root};
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
+    auto path = std::vector<std::string>{}; // path of the current node, for error messages
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         auto const& top = *nodeStack.back();
 
@@ -217,6 +220,7 @@ auto deserialize(Json::Value root) -> T {
                 auto adapter = fon::list_adapter<ValueT>{obj, top.size()};
                 adapter.visit([&](size_t idx, auto& value) {
                     auto g = StackGuard{nodeStack, top[Json::ArrayIndex(idx)]};
+                    auto p = fon::detail::PathGuard{path, std::to_string(idx)};
                     visitor % value;
                 });
             } else if constexpr (fon::has_map_adapter_v<ValueT>) {
@@ -232,9 +236,10 @@ auto deserialize(Json::Value root) -> T {
                         auto reader = std::unique_ptr<Json::CharReader>{builder.newCharReader()};
                         auto errs = std::string{};
                         if (!reader->parse(iter->data(), iter->data() + iter->size(), &keyNode, &errs)) {
-                            throw json_error("invalid map key \"" + *iter + "\"", top);
+                            throw std::runtime_error("invalid map key \"" + *iter + "\"");
                         }
                     }
+                    auto p = fon::detail::PathGuard{path, *iter};
                     auto g = StackGuard{nodeStack, keyNode};
                     visitor % key;
                     g.reset(top[*iter]);
@@ -244,7 +249,8 @@ auto deserialize(Json::Value root) -> T {
             } else if constexpr (fon::has_struct_adapter_v<ValueT>) {
                 auto adapter = fon::struct_adapter{obj};
                 adapter.visit([&](auto& key, auto& value) {
-                   auto g = StackGuard{nodeStack, top[to_json_key(key)]};
+                    auto g = StackGuard{nodeStack, top[to_json_key(key)]};
+                    auto p = fon::detail::PathGuard{path, to_json_key(key)};
                     visitor % value;
                 }, [&](auto& value) {
                     visitor % value;
@@ -259,8 +265,10 @@ auto deserialize(Json::Value root) -> T {
             }
         } catch(json_error const&) {
             throw;
+        } catch(std::exception const& e) {
+            std::throw_with_nested(json_error("error reading json at \"" + fon::detail::join_path(path) + "\": " + e.what(), top));
         } catch(...) {
-            std::throw_with_nested(json_error("error reading json file ", top));
+            std::throw_with_nested(json_error("error reading json at \"" + fon::detail::join_path(path) + "\"", top));
         }
     }, res);
 

@@ -124,3 +124,25 @@ TEST_CASE("test yaml deserialization of struct D (no name)", "[yaml][struct][des
     auto data = fon::yaml::deserialize<D>(node);
     REQUIRE(data.xs == (std::vector<int32_t>{10, 20, 30}));
 }
+
+namespace {
+struct ErrorPath {
+    std::vector<int8_t> list;
+    std::map<std::string, int32_t> map;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["list"] % self.list;
+        visitor["map"]  % self.map;
+    }
+};
+}
+
+TEST_CASE("test yaml deserialization errors report the path", "[yaml][error][deserialize]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto node = YAML::Load("list: [1, 2, 300]\nmap: {}\n");
+    CHECK_THROWS_WITH(fon::yaml::deserialize<ErrorPath>(node),
+                      ContainsSubstring("\"/list/2\"") && ContainsSubstring("value out of range") && ContainsSubstring("line 0"));
+
+    auto node2 = YAML::Load("list: []\nmap:\n  k: abc\n");
+    CHECK_THROWS_WITH(fon::yaml::deserialize<ErrorPath>(node2), ContainsSubstring("\"/map/k\"") && ContainsSubstring("line 2"));
+}

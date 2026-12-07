@@ -180,6 +180,22 @@ inline auto join_path(std::vector<std::string> const& keys) -> std::string {
     return path;
 }
 
+// pushes a path element for the lifetime of the guard (used for error messages)
+struct PathGuard final {
+    std::vector<std::string>& path;
+
+    PathGuard(std::vector<std::string>& path, std::string element)
+        : path{path}
+    {
+        path.push_back(std::move(element));
+    }
+    PathGuard(PathGuard const&) = delete;
+    auto operator=(PathGuard const&) -> PathGuard& = delete;
+    ~PathGuard() {
+        path.pop_back();
+    }
+};
+
 // Serialization: maps addresses to their paths inside root.
 // The paths for one pointer type are collected with a single traversal.
 template <typename Root>

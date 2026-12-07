@@ -125,6 +125,7 @@ auto deserialize(YAML::Node root) -> T {
     std::vector<YAML::Node> nodeStack{root};
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
+    auto path = std::vector<std::string>{}; // path of the current node, for error messages
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         auto top = nodeStack.back();
 
@@ -161,12 +162,14 @@ auto deserialize(YAML::Node root) -> T {
                 auto adapter = fon::list_adapter<ValueT>{obj, top.size()};
                 adapter.visit([&](size_t idx, auto& value) {
                     auto g = StackGuard{nodeStack, top[idx]};
+                    auto p = fon::detail::PathGuard{path, std::to_string(idx)};
                     visitor % value;
                 });
             } else if constexpr (fon::has_map_adapter_v<ValueT>) {
                 auto adapter = fon::map_adapter<ValueT>{obj, top.size()};
                 auto iter = top.begin();
                 adapter.visit([&](auto& key, auto& value) {
+                    auto p = fon::detail::PathGuard{path, iter->first.Scalar()};
                     auto g = StackGuard{nodeStack, iter->first};
                     visitor % key;
                     g.reset(iter->second);
@@ -184,6 +187,7 @@ auto deserialize(YAML::Node root) -> T {
                         return std::string{emit.c_str()};
                     }();
                     auto g = StackGuard{nodeStack, top[fakeKey]};
+                    auto p = fon::detail::PathGuard{path, fakeKey};
                     visitor % value;
                 }, [&](auto& value) {
                     visitor % value;
@@ -198,8 +202,10 @@ auto deserialize(YAML::Node root) -> T {
             }
         } catch(yaml_error const&) {
             throw;
+        } catch(std::exception const& e) {
+            std::throw_with_nested(yaml_error("error reading yaml at \"" + fon::detail::join_path(path) + "\": " + e.what(), top));
         } catch(...) {
-            std::throw_with_nested(yaml_error("error reading yaml file ", top));
+            std::throw_with_nested(yaml_error("error reading yaml at \"" + fon::detail::join_path(path) + "\"", top));
         }
     }, res);
 
