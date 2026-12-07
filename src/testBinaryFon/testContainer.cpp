@@ -924,3 +924,24 @@ TEST_CASE("test binary roundtrip of non-ascii std::filesystem::path", "[binary][
     CHECK(res == data);
     CHECK(res.u8string() == u8"dir/über/日本.txt");
 }
+
+TEST_CASE("test binary deserialization of corrupted lengths", "[binary][corrupted][deserialize]") {
+    auto withSize = [](size_t size, std::vector<std::byte> tail = {}) {
+        auto buffer = std::vector<std::byte>(sizeof(size_t));
+        std::memcpy(buffer.data(), &size, sizeof(size));
+        buffer.insert(buffer.end(), tail.begin(), tail.end());
+        return buffer;
+    };
+    auto const huge = std::numeric_limits<size_t>::max() - 3; // index + len wraps around
+    auto const tail = std::vector<std::byte>(16, std::byte{0x01});
+
+    for (auto size : {huge, size_t{1} << 40, size_t{17}}) {
+        INFO("size: " << size);
+        auto input = withSize(size, tail);
+        CHECK_THROWS_AS(fon::binary::deserialize<std::string>(input), std::runtime_error);
+        CHECK_THROWS_AS(fon::binary::deserialize<std::vector<int32_t>>(input), std::runtime_error);
+        CHECK_THROWS_AS(fon::binary::deserialize<std::vector<std::string>>(input), std::runtime_error);
+        CHECK_THROWS_AS((fon::binary::deserialize<std::map<int32_t, int32_t>>(input)), std::runtime_error);
+    }
+    CHECK_THROWS_AS(fon::binary::deserialize<std::string>(std::vector<std::byte>(3)), std::runtime_error);
+}

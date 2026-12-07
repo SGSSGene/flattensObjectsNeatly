@@ -101,10 +101,15 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
 
     size_t index{};
 
-    auto readValue = [&](auto& obj) {
-        if (index + sizeof(obj) > buffer.size()) {
+    // throws if fewer than len bytes are left, index <= buffer.size() always holds
+    auto requireBytes = [&](size_t len) {
+        if (len > buffer.size() - index) {
             throw std::runtime_error("error deserializing (corrupted)");
         }
+    };
+
+    auto readValue = [&](auto& obj) {
+        requireBytes(sizeof(obj));
         std::memcpy(&obj, &buffer[index], sizeof(obj));
         index += sizeof(obj);
     };
@@ -116,17 +121,13 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
 
 
     auto readContigous = [&](auto begin, size_t len) {
-        if (index + len > buffer.size()) {
-            throw std::runtime_error("error deserializing (corrupted)");
-        }
+        requireBytes(len);
 
         std::memcpy(begin, &buffer[index], len);
         index += len;
     };
     auto cmpContigous = [&](auto begin, size_t len) {
-        if (index + len > buffer.size() or len > std::numeric_limits<size_t>::max()/2) {
-            throw std::runtime_error("error deserializing (corrupted)");
-        }
+        requireBytes(len);
 
         auto res = std::memcmp(begin, &buffer[index], len);
         index += len;
@@ -142,16 +143,19 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
             readValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
             auto len = readSize();
+            requireBytes(len);
             obj.resize(len);
             readContigous(&obj[0], len);
         } else if constexpr (fon::has_list_adapter_v<ValueT>) {
             auto size = readSize();
+            requireBytes(size); // every element needs at least one byte
             auto adapter = fon::list_adapter<ValueT>{obj, size};
             adapter.visit([&](size_t /*idx*/, auto& value) {
                 visitor % value;
             });
         } else if constexpr (fon::has_map_adapter_v<ValueT>) {
             auto size = readSize();
+            requireBytes(size); // every element needs at least one byte
             auto adapter = fon::map_adapter<ValueT>{obj, size};
             adapter.visit([&](auto& key, auto& value) {
                 visitor % key;
@@ -177,6 +181,7 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
                 obj = nullptr;
                 return;
             }
+            requireBytes(keySize);
             std::string key;
             key.resize(keySize);
             readContigous(&key[0], keySize);
