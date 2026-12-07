@@ -260,3 +260,32 @@ TEST_CASE("test binary deserialization of raw pointers inside map values", "[bin
     REQUIRE(res.items.size() == 1);
     REQUIRE(res.items.at(1).ptr == &res.x);
 }
+
+namespace {
+struct NullPtr {
+    int32_t* ptr{};
+    int32_t x{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+        visitor["x"]   % self.x;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of null raw pointers", "[binary][raw][pointer][serialize][deserialize]") {
+    auto data = NullPtr{};
+    data.x = 42;
+
+    auto buffer = fon::binary::serialize(data);
+    auto res = fon::binary::deserialize<NullPtr>(buffer);
+    CHECK(res.ptr == nullptr);
+    CHECK(res.x == 42);
+}
+
+TEST_CASE("test binary serialization of raw pointers to external objects", "[binary][raw][pointer][serialize]") {
+    int32_t external{};
+    auto data = NullPtr{&external, 42};
+
+    CHECK_THROWS_AS(fon::binary::serialize(data), std::runtime_error);
+}

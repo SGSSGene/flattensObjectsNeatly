@@ -16,6 +16,9 @@ namespace fon::binary {
 
 namespace details {
 
+// key size written in place of a key for raw pointers that are nullptr
+inline constexpr size_t nullPointerKeySize = std::numeric_limits<size_t>::max();
+
 template <typename T>
 auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vector<std::byte> {
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
@@ -63,9 +66,15 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
                 visitor % value;
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {
+            if (obj == nullptr) {
+                addValue(nullPointerKeySize);
+                return;
+            }
             using UT = std::remove_pointer_t<ValueT>;
+            auto found = false;
             fon::filter<UT>([&](auto& keys, auto& obj2) {
-                if (&obj2 == obj) {
+                if (!found && &obj2 == obj) {
+                    found = true;
                     std::string key;
                     for (auto const& k : keys) {
                         key += "/" + k;
@@ -74,6 +83,9 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
                     addContigous(&key[0], key.size());
                 }
             }, _input);
+            if (!found) {
+                throw std::runtime_error("error serializing (pointer to object outside of serialized data)");
+            }
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (serialization)");
@@ -161,6 +173,10 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {
             auto keySize = readSize();
+            if (keySize == nullPointerKeySize) {
+                obj = nullptr;
+                return;
+            }
             std::string key;
             key.resize(keySize);
             readContigous(&key[0], keySize);
