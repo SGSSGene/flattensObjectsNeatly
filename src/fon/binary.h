@@ -164,15 +164,26 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
             std::string key;
             key.resize(keySize);
             readContigous(&key[0], keySize);
-            fixPointers.push_back([&, key]() {
+            // obj might be a temporary (e.g. a map value) that gets copied
+            // into its final place, store a unique placeholder and replace it
+            // after the whole object has been deserialized
+            auto placeholder = reinterpret_cast<ValueT>(fixPointers.size() + 1);
+            obj = placeholder;
+            fixPointers.push_back([&res, key, placeholder]() {
                 using UT = std::remove_pointer_t<ValueT>;
+                ValueT target{};
                 fon::filter<UT>([&]<typename Obj2>(auto& keys, Obj2 const& obj2) {
                     std::string key2;
                     for (auto const& k : keys) {
                         key2 += "/" + k;
                     }
                     if (key2 == key) {
-                        obj = &const_cast<Obj2&>(obj2);
+                        target = &const_cast<Obj2&>(obj2);
+                    }
+                }, res);
+                fon::filter<ValueT>([&](auto& /*keys*/, ValueT& ptr) {
+                    if (ptr == placeholder) {
+                        ptr = target;
                     }
                 }, res);
             });

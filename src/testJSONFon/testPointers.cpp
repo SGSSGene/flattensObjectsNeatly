@@ -136,3 +136,35 @@ TEST_CASE("test json deserialization of base pointers", "[json][raw][base][point
 }
 
 }
+
+namespace {
+struct PtrItem {
+    int32_t* ptr{};
+
+    auto operator<=>(PtrItem const&) const = default;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+struct PtrInSet {
+    int32_t x{};
+    std::set<PtrItem> items;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]     % self.x;
+        visitor["items"] % self.items;
+    }
+};
+}
+
+TEST_CASE("test json deserialization of raw pointers inside set elements", "[json][std][set][raw][pointer][deserialize]") {
+    auto data = PtrInSet{};
+    data.x = 42;
+    data.items.insert(PtrItem{&data.x});
+
+    auto node = fon::json::serialize(data);
+    auto res = fon::json::deserialize<PtrInSet>(node);
+    REQUIRE(res.items.size() == 1);
+    REQUIRE(res.items.begin()->ptr == &res.x);
+}

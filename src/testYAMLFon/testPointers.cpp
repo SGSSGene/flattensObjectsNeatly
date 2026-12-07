@@ -136,3 +136,33 @@ TEST_CASE("test yaml deserialization of base pointers", "[yaml][raw][base][point
 }
 
 }
+
+namespace {
+struct PtrItem {
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+struct PtrInMap {
+    int32_t x{};
+    std::map<int32_t, PtrItem> items;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]     % self.x;
+        visitor["items"] % self.items;
+    }
+};
+}
+
+TEST_CASE("test yaml deserialization of raw pointers inside map values", "[yaml][std][map][raw][pointer][deserialize]") {
+    auto data = PtrInMap{};
+    data.x = 42;
+    data.items[1].ptr = &data.x;
+
+    auto input = fon::yaml::serialize(data);
+    auto res = fon::yaml::deserialize<PtrInMap>(input);
+    REQUIRE(res.items.size() == 1);
+    REQUIRE(res.items.at(1).ptr == &res.x);
+}
