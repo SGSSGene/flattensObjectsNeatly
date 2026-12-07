@@ -433,3 +433,32 @@ TEST_CASE("test yaml deserialization of uint64_t", "[yaml][uint64_t][deserialize
         REQUIRE(data == std::numeric_limits<uint64_t>::min());
     }
 }
+
+TEST_CASE("test yaml roundtrip of 128bit integers", "[yaml][int128][serialize][deserialize]") {
+    auto values = std::vector<__int128_t>{
+        0, 1, -1,
+        static_cast<__int128_t>(1) << 100,
+        -(static_cast<__int128_t>(1) << 100),
+        std::numeric_limits<__int128_t>::max(),
+        std::numeric_limits<__int128_t>::min(),
+    };
+    for (auto v : values) {
+        auto node = fon::yaml::serialize(v);
+        CHECK(fon::yaml::deserialize<__int128_t>(node) == v);
+    }
+
+    auto uvalues = std::vector<__uint128_t>{
+        0, 1,
+        static_cast<__uint128_t>(1) << 127,
+        std::numeric_limits<__uint128_t>::max(),
+    };
+    for (auto v : uvalues) {
+        auto node = fon::yaml::serialize(v);
+        CHECK(fon::yaml::deserialize<__uint128_t>(node) == v);
+    }
+
+    auto node = fon::yaml::serialize(static_cast<__int128_t>(1) << 100);
+    CHECK(YAML::Dump(node) == "1267650600228229401496703205376");
+    CHECK(fon::yaml::deserialize<__int128_t>(YAML::Load("42")) == 42);
+    CHECK_THROWS(fon::yaml::deserialize<__int128_t>(YAML::Load("abc")));
+}

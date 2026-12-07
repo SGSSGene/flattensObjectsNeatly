@@ -5,7 +5,11 @@
 #include "Visitor.h"
 #include "traits.h"
 
+#include <array>
+#include <limits>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -27,6 +31,80 @@ auto to_path_element(Key const& key) -> std::string {
         }();
         return {};
     }
+}
+
+// conversion of 128bit integers from and to decimal strings
+template <typename T>
+requires (std::is_same_v<T, __int128_t>
+         || std::is_same_v<T, __uint128_t>)
+auto to_string(T v) -> std::string {
+    if (v == 0) {
+        return "0";
+    }
+    bool sign = false;
+    if constexpr (std::is_signed_v<T> || std::is_same_v<T, __int128_t>) {
+        sign = (v < 0);
+    }
+
+    // 39 digits + sign + '\0'
+    auto buffer = std::array<char, 41>{};
+    auto ptr = &buffer[40];
+    *ptr = '\0';
+    while (v != 0) {
+        *--ptr = '0' + std::abs(int(v % 10));
+        v = v / 10;
+    }
+    if (sign) {
+        --ptr;
+        *ptr = '-';
+    }
+    return std::string{ptr};
+}
+template <typename T>
+requires (std::is_same_v<T, __int128_t>
+         || std::is_same_v<T, __uint128_t>)
+auto from_string(std::string_view s) -> T {
+    auto fail = [&]() {
+        throw std::runtime_error("invalid 128bit integer \"" + std::string{s} + "\"");
+    };
+    T v{0};
+
+    bool sign = false;
+    auto iter = s.begin();
+    auto end  = s.end();
+    if (iter != end and *iter == '-') {
+        if constexpr (std::is_same_v<T, __uint128_t>) {
+            fail();
+        }
+        sign = true;
+        ++iter;
+    }
+    if (iter == end) {
+        fail();
+    }
+    // accumulate negative values directly, -min() is not representable
+    while (iter != end) {
+        if (*iter < '0' or *iter > '9') {
+            fail();
+        }
+        auto d = static_cast<T>(*iter - '0');
+        if constexpr (std::is_same_v<T, __int128_t>) {
+            if (sign) {
+                if (v < (std::numeric_limits<T>::min() + d) / 10) {
+                    fail();
+                }
+                v = v * 10 - d;
+                ++iter;
+                continue;
+            }
+        }
+        if (v > (std::numeric_limits<T>::max() - d) / 10) {
+            fail();
+        }
+        v = v * 10 + d;
+        ++iter;
+    }
+    return v;
 }
 }
 

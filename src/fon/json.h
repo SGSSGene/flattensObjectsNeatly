@@ -39,78 +39,6 @@ auto to_json_key(Key const& key) -> std::string {
     return "";
 }
 
-template <typename T>
-requires (std::is_same_v<T, __int128_t>
-         || std::is_same_v<T, __uint128_t>)
-auto to_string(T v) -> std::string {
-    if (v == 0) {
-        return "0";
-    }
-    bool sign = false;
-    if constexpr (std::is_signed_v<T> || std::is_same_v<T, __int128_t>) {
-        sign = (v < 0);
-    }
-
-    // 39 digits + sign + '\0'
-    auto buffer = std::array<char, 41>{};
-    auto ptr = &buffer[40];
-    *ptr = '\0';
-    while (v != 0) {
-        *--ptr = '0' + std::abs(int(v % 10));
-        v = v / 10;
-    }
-    if (sign) {
-        --ptr;
-        *ptr = '-';
-    }
-    return std::string{ptr};
-}
-template <typename T>
-requires (std::is_same_v<T, __int128_t>
-         || std::is_same_v<T, __uint128_t>)
-auto from_string(std::string_view s) -> T {
-    auto fail = [&]() {
-        throw std::runtime_error("invalid 128bit integer \"" + std::string{s} + "\"");
-    };
-    T v{0};
-
-    bool sign = false;
-    auto iter = s.begin();
-    auto end  = s.end();
-    if (iter != end and *iter == '-') {
-        if constexpr (std::is_same_v<T, __uint128_t>) {
-            fail();
-        }
-        sign = true;
-        ++iter;
-    }
-    if (iter == end) {
-        fail();
-    }
-    // accumulate negative values directly, -min() is not representable
-    while (iter != end) {
-        if (*iter < '0' or *iter > '9') {
-            fail();
-        }
-        auto d = static_cast<T>(*iter - '0');
-        if constexpr (std::is_same_v<T, __int128_t>) {
-            if (sign) {
-                if (v < (std::numeric_limits<T>::min() + d) / 10) {
-                    fail();
-                }
-                v = v * 10 - d;
-                ++iter;
-                continue;
-            }
-        }
-        if (v > (std::numeric_limits<T>::max() - d) / 10) {
-            fail();
-        }
-        v = v * 10 + d;
-        ++iter;
-    }
-    return v;
-}
 
 
 template <typename T>
@@ -139,7 +67,7 @@ auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json
         } else if constexpr (std::is_same_v<ValueT, __int128_t>
                              or std::is_same_v<ValueT, __uint128_t>) {
             // Json::Value has no 128bit integers, store them as string
-            top = to_string(obj);
+            top = fon::detail::to_string(obj);
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>
                       or std::is_same_v<Json::Value, ValueT>) {
@@ -273,7 +201,7 @@ auto deserialize(Json::Value root) -> T {
                     obj = top.asUInt64();
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
                                      or std::is_same_v<ValueT, __uint128_t>) {
-                    obj = from_string<ValueT>(top.asString());
+                    obj = fon::detail::from_string<ValueT>(top.asString());
                 } else if constexpr (std::is_same_v<ValueT, float>) {
                     obj = top.asFloat();
                 } else if constexpr (std::is_same_v<ValueT, double>) {
