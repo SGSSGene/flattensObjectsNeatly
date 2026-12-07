@@ -152,3 +152,13 @@ TEST_CASE("test binary deserialization prefers the fon::ctor constructor", "[bin
     REQUIRE(vec.size() == 2);
     CHECK(vec[0].viaCtorTag);
 }
+
+TEST_CASE("test fon::visit accepts move-only callbacks", "[visit]") {
+    auto result = int32_t{};
+    auto data = int32_t{5};
+    // the unique_ptr capture makes the callback move-only
+    fon::visit([factor = std::make_unique<int32_t>(2), &result](auto& /*visitor*/, auto& value) {
+        result += value * *factor;
+    }, data);
+    CHECK(result == 10);
+}

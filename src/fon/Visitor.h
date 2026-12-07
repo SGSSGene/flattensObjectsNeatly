@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
 
+#include <utility>
+
 namespace fon {
 
 namespace detail {
@@ -15,7 +17,7 @@ template <typename CB>
 struct Visitor {
     CB cb;
 
-    Visitor(CB cb) : cb{cb} {}
+    Visitor(CB cb) : cb{std::move(cb)} {}
 
     template <typename V>
     void operator%(V const& v) {
@@ -34,9 +36,9 @@ struct Visitor {
 using MockVisitor = Visitor<detail::FakeLambda>;
 
 template <typename CB, typename T>
-auto visit(CB cb, T& t) {
-    auto visitor = Visitor<CB>{cb};
-    return visitor % t;
+void visit(CB cb, T& t) {
+    auto visitor = Visitor<CB>{std::move(cb)};
+    visitor % t;
 }
 
 }
