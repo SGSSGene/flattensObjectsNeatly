@@ -5,9 +5,6 @@
 #include "traits.h"
 
 #include <type_traits>
-#include <vector>
-#include <map>
-#include <iostream>
 
 namespace fon {
 

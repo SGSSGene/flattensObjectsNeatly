@@ -7,21 +7,11 @@
 #include "traits.h"
 #include "utils.h"
 
-#include <cassert>
 #include <json/json.h>
-#include <functional>
 
 namespace fon::json {
 
 namespace detail {
-
-struct Pointer {
-    virtual ~Pointer() {}
-};
-template <typename T>
-struct PointerT : Pointer {
-    T const* ptr;
-};
 
 template <typename Key>
 auto to_json_key(Key const& key) -> std::string {
@@ -42,12 +32,10 @@ auto to_json_key(Key const& key) -> std::string {
 
 
 template <typename T>
-auto serialize(T const& _input, [[maybe_unused]] Json::Value start = {}) -> Json::Value {
+auto serialize(T const& _input) -> Json::Value {
     auto& input = _input;
 
     Json::Value top;
-
-    std::vector<std::unique_ptr<Pointer>> pointers;
 
     auto pointerPaths = fon::detail::PointerPaths<T>{_input};
 
@@ -249,7 +237,6 @@ auto deserialize(Json::Value root) -> T {
             } else if constexpr (std::is_pointer_v<ValueT>) {
                 std::string key = top.as<std::string>();
                 pointerFixups.add(obj, std::move(key));
-                // must be done later
             } else {
                 []<bool flag = false>() {
                     static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (deserialization)");

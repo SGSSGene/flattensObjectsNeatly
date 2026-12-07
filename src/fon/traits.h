@@ -270,10 +270,6 @@ struct struct_adapter<Data const> {
         : data{data}
     {}
 
-    auto size() const {
-        return 0;
-    }
-
     void visit(auto cb1, auto cb2) {
         detail::Visitor visitor{[&](auto& key, auto& value) {
             cb1(key, value);

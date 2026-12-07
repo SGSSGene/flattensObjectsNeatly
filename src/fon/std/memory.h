@@ -15,7 +15,6 @@ struct proxy<std::unique_ptr<T>> {
             if (len == 0 and self) {
                 self.reset();
             }  else if (len == 1 and !self){
-                self.reset();
                 self = makeEmpty<T>();
             }
         }, [&](auto& cb) { // write each element

@@ -10,10 +10,8 @@
 #include <algorithm>
 #include <array>
 #include <bit>
-#include <cassert>
 #include <cstdint>
 #include <cstring>
-#include <functional>
 #include <limits>
 
 /* Binary format:
@@ -215,7 +213,6 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
             key.resize(keySize);
             readContigous(&key[0], keySize);
             pointerFixups.add(obj, std::move(key));
-            // must be done later
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (deserialization)");

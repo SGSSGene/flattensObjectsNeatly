@@ -7,29 +7,17 @@
 #include "traits.h"
 #include "utils.h"
 
-#include <cassert>
-#include <functional>
 #include <yaml-cpp/yaml.h>
 
 namespace fon::yaml {
 
 namespace details {
 
-struct Pointer {
-    virtual ~Pointer() {}
-};
 template <typename T>
-struct PointerT : Pointer {
-    T const* ptr;
-};
-
-template <typename T>
-auto serialize(T const& _input, [[maybe_unused]] YAML::Node start = {}) -> YAML::Node {
+auto serialize(T const& _input) -> YAML::Node {
     auto& input = _input;
 
     YAML::Node top;
-
-    std::vector<std::unique_ptr<Pointer>> pointers;
 
     auto pointerPaths = fon::detail::PointerPaths<T>{_input};
 
@@ -189,7 +177,6 @@ auto deserialize(YAML::Node root) -> T {
             } else if constexpr (std::is_pointer_v<ValueT>) {
                 std::string key = top.as<std::string>();
                 pointerFixups.add(obj, std::move(key));
-                // must be done later
             } else {
                 []<bool flag = false>() {
                     static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (deserialization)");
