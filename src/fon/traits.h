@@ -230,11 +230,11 @@ struct proxy<T> {
         if constexpr (requires() { T::reflect(visitor, self); }) {
             T::reflect(visitor, self);
         } else {
-        reflect::for_each([&](const auto I) {
-            auto name   = std::string{reflect::member_name<I>(self)};
-            auto& value = reflect::get<I>(self);
-            visitor[name] % value;
-        }, self);
+            reflect::for_each([&](const auto I) {
+                auto name   = std::string{reflect::member_name<I>(self)};
+                auto& value = reflect::get<I>(self);
+                visitor[name] % value;
+            }, self);
         }
     }
 };
