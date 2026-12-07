@@ -7,7 +7,18 @@
 #include "traits.h"
 #include "utils.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <exception>
 #include <json/json.h>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace fon::json {
 

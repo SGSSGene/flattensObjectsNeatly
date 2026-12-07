@@ -4,8 +4,11 @@
 
 #include "Visitor.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <reflect>
+#include <string>
 #include <string_view>
 #include <type_traits>
 

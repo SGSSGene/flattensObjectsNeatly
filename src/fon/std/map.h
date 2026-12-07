@@ -4,6 +4,7 @@
 
 #include "../proxy.h"
 
+#include <cstddef>
 #include <map>
 #include <stdexcept>
 #include <utility>

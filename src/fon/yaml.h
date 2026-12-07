@@ -7,6 +7,16 @@
 #include "traits.h"
 #include "utils.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <exception>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include <yaml-cpp/yaml.h>
 
 namespace fon::yaml {
