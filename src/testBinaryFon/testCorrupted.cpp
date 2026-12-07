@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2025 Simon Gene Gottlieb
+// SPDX-License-Identifier: CC0-1.0
+#include <catch2/catch_all.hpp>
+#include <fon/binary.h>
+#include <fon/std/all.h>
+
+#include <random>
+
+namespace {
+struct Inner {
+    std::string name;
+    std::optional<double> value;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["name"]  % self.name;
+        visitor["value"] % self.value;
+    }
+};
+struct Complex {
+    int32_t id{};
+    std::vector<Inner> inners;
+    std::map<std::string, std::vector<int16_t>> table;
+    std::variant<int32_t, std::string> var;
+    std::array<uint8_t, 3> arr{};
+    std::unique_ptr<Inner> uptr;
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["id"]     % self.id;
+        visitor["inners"] % self.inners;
+        visitor["table"]  % self.table;
+        visitor["var"]    % self.var;
+        visitor["arr"]    % self.arr;
+        visitor["uptr"]   % self.uptr;
+        visitor["ptr"]    % self.ptr;
+    }
+};
+
+auto makeComplex() -> Complex {
+    auto data = Complex{};
+    data.id = 7;
+    data.inners = {Inner{"a", 1.5}, Inner{"bc", std::nullopt}};
+    data.table = {{"x", {1, 2, 3}}, {"y", {}}};
+    data.var = std::string{"variant"};
+    data.arr = {1, 2, 3};
+    data.uptr = std::make_unique<Inner>(Inner{"u", 2.5});
+    data.ptr = &data.id;
+    return data;
+}
+}
+
+TEST_CASE("test binary deserialization of truncated input", "[binary][corrupted][deserialize]") {
+    auto buffer = fon::binary::serialize(makeComplex());
+    REQUIRE_NOTHROW(fon::binary::deserialize<Complex>(buffer));
+
+    for (size_t len{0}; len < buffer.size(); ++len) {
+        INFO("prefix length: " << len);
+        auto prefix = std::vector<std::byte>(buffer.begin(), buffer.begin() + len);
+        CHECK_THROWS_AS(fon::binary::deserialize<Complex>(prefix), std::runtime_error);
+    }
+}
+
+TEST_CASE("test binary deserialization of randomly corrupted input", "[binary][corrupted][deserialize]") {
+    auto const buffer = fon::binary::serialize(makeComplex());
+    auto rng = std::mt19937{42}; // fixed seed, reproducible
+    auto pos = std::uniform_int_distribution<size_t>{0, buffer.size() - 1};
+    auto byte = std::uniform_int_distribution<int>{0, 255};
+    auto flips = std::uniform_int_distribution<int>{1, 4};
+
+    size_t failures{0};
+    for (int i{0}; i < 2000; ++i) {
+        auto input = buffer;
+        for (int j{0}, n{flips(rng)}; j < n; ++j) {
+            input[pos(rng)] = std::byte(byte(rng));
+        }
+        // must either succeed or throw a runtime_error, never crash or allocate huge amounts
+        try {
+            (void)fon::binary::deserialize<Complex>(input);
+        } catch (std::runtime_error const&) {
+            ++failures;
+        }
+    }
+    CHECK(failures > 0);
+}

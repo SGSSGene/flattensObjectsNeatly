@@ -123,12 +123,11 @@ auto from_string(std::string_view s) -> T {
 template <typename Target, typename CB, typename T>
 void filter(CB cb, T const& t) {
     std::vector<std::string> keys;
-    fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
+    fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
 
-        if constexpr (std::is_same_v<ValueT, Target const>
-                      || std::is_same_v<ValueT, Target>
-                      || std::is_base_of_v<Target, ValueT>
-                      || std::is_base_of_v<Target const, ValueT>) {
+        using PlainTarget = std::remove_const_t<Target>;
+        if constexpr (std::is_same_v<ValueT, PlainTarget>
+                      || std::is_base_of_v<PlainTarget, ValueT>) {
             cb(keys, static_cast<Target const&>(obj));
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, std::remove_const_t<ValueT>>) {

@@ -227,3 +227,32 @@ TEST_CASE("test yaml roundtrip of many raw pointers", "[yaml][raw][pointer][seri
         CHECK(res.constPtrs[i] == &res.values[(i * 13) % n]);
     }
 }
+
+namespace {
+struct VariantPtrItem {
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+struct PtrInVariant {
+    int32_t x{};
+    std::variant<int32_t, VariantPtrItem> var;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]   % self.x;
+        visitor["var"] % self.var;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of raw pointers inside std::variant", "[yaml][std][variant][raw][pointer][serialize][deserialize]") {
+    auto data = PtrInVariant{};
+    data.x = 42;
+    data.var = VariantPtrItem{&data.x};
+
+    auto res = fon::yaml::deserialize<PtrInVariant>(fon::yaml::serialize(data));
+    REQUIRE(res.var.index() == 1);
+    CHECK(std::get<1>(res.var).ptr == &res.x);
+}

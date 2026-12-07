@@ -372,3 +372,32 @@ TEST_CASE("test fon::filter provides const access", "[filter]") {
     CHECK(sum == 6);
     CHECK(paths == std::vector<std::string>{"/a/0", "/a/1", "/b/0"});
 }
+
+namespace {
+struct VariantPtrItem {
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+struct PtrInVariant {
+    int32_t x{};
+    std::variant<int32_t, VariantPtrItem> var;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]   % self.x;
+        visitor["var"] % self.var;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of raw pointers inside std::variant", "[binary][std][variant][raw][pointer][serialize][deserialize]") {
+    auto data = PtrInVariant{};
+    data.x = 42;
+    data.var = VariantPtrItem{&data.x};
+
+    auto res = fon::binary::deserialize<PtrInVariant>(fon::binary::serialize(data));
+    REQUIRE(res.var.index() == 1);
+    CHECK(std::get<1>(res.var).ptr == &res.x);
+}
