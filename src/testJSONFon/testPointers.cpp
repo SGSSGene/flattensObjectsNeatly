@@ -461,3 +461,40 @@ TEST_CASE("test json deserialization of raw pointers into the root object", "[js
     data.p = nullptr;
     CHECK(fon::json::deserialize<SmallSelfPtr>(fon::json::serialize(data)).p == nullptr);
 }
+
+namespace {
+struct PtrIntoAmbiguousKeys {
+    std::map<std::string, std::map<std::string, int32_t>> m;
+    std::map<double, int32_t> d;
+    int32_t* p1{};
+    int32_t* p2{};
+    int32_t* p3{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["m"]  % self.m;
+        visitor["d"]  % self.d;
+        visitor["p1"] % self.p1;
+        visitor["p2"] % self.p2;
+        visitor["p3"] % self.p3;
+    }
+};
+}
+
+TEST_CASE("test json roundtrip of raw pointers into maps with keys that look like paths", "[json][std][map][raw][pointer][serialize][deserialize]") {
+    // "a/b" + "c" and "a" + "b/c" must have different paths, as must 0.1 and 0.1000001
+    auto data = PtrIntoAmbiguousKeys{};
+    data.m["a/b"]["c"] = 1;
+    data.m["a"]["b/c"] = 2;
+    data.m["~1"]["x"] = 3;
+    data.m["/"]["x"] = 6; // collides with "~1" if only '/' were escaped
+    data.d[0.1] = 4;
+    data.d[0.1000001] = 5;
+    data.p1 = &data.m["a/b"]["c"];
+    data.p2 = &data.m["~1"]["x"];
+    data.p3 = &data.d[0.1000001];
+
+    auto res = fon::json::deserialize<PtrIntoAmbiguousKeys>(fon::json::serialize(data));
+    CHECK(res.p1 == &res.m["a/b"]["c"]);
+    CHECK(res.p2 == &res.m["~1"]["x"]);
+    CHECK(res.p3 == &res.d[0.1000001]);
+}

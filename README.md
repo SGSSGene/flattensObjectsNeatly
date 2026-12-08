@@ -122,6 +122,8 @@ Raw pointers are stored as the path of the object they point to (e.g. `"/pts/1"`
 restored to point into the loaded object. They must therefore point to something inside the
 object being saved:
 
+- Keys in a path are escaped like JSON Pointer (`~` as `~0`, `/` as `~1`), so a map key
+  containing `/` can't be confused with a nested key.
 - `nullptr` round-trips in all formats.
 - Saving a pointer to an object outside the saved data throws `std::runtime_error`.
 - Loading a path that does not exist in the loaded object throws `std::runtime_error`.

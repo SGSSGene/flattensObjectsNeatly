@@ -6,6 +6,7 @@
 #include "traits.h"
 
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -27,13 +28,34 @@ namespace fon {
 template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
 
 namespace detail {
+// escapes '~' and '/' like JSON Pointer (RFC 6901), so joined paths are unique
+inline auto escape_path_element(std::string_view element) -> std::string {
+    auto result = std::string{};
+    result.reserve(element.size());
+    for (auto c : element) {
+        if (c == '~') {
+            result += "~0";
+        } else if (c == '/') {
+            result += "~1";
+        } else {
+            result += c;
+        }
+    }
+    return result;
+}
+
 // converts a map or struct key into a path element used by fon::filter
 template <typename Key>
 auto to_path_element(Key const& key) -> std::string {
-    if constexpr (std::is_arithmetic_v<Key>) {
+    if constexpr (std::is_floating_point_v<Key>) {
+        // shortest representation that reads back exactly (std::to_string rounds to 6 decimals)
+        auto buffer = std::array<char, 64>{};
+        auto [end, ec] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), key);
+        return std::string{buffer.data(), end};
+    } else if constexpr (std::is_arithmetic_v<Key>) {
         return std::to_string(key);
     } else if constexpr (std::is_constructible_v<std::string, Key const&>) {
-        return std::string{key};
+        return escape_path_element(std::string{key});
     } else {
         []<bool flag = false>() {
             static_assert(flag, "fon: key type can not be converted to a path element (filter)");
