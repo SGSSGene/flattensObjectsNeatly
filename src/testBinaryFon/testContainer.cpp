@@ -1014,3 +1014,10 @@ TEST_CASE("test binary deserialization of std::optional and std::unique_ptr with
     CHECK_THROWS_WITH(fon::binary::deserialize<std::optional<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
     CHECK_THROWS_WITH(fon::binary::deserialize<std::unique_ptr<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
 }
+
+TEST_CASE("test binary deserialization of sets with duplicate elements throws", "[binary][std][set][unordered_set][deserialize]") {
+    auto input = fon::binary::serialize(std::vector<int32_t>{1, 2, 1});
+    CHECK_THROWS_WITH(fon::binary::deserialize<std::set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
+    CHECK_THROWS_WITH(fon::binary::deserialize<std::unordered_set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
+    CHECK(fon::binary::deserialize<std::set<int32_t>>(fon::binary::serialize(std::vector<int32_t>{2, 1})) == std::set<int32_t>{1, 2});
+}

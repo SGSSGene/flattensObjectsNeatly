@@ -663,3 +663,10 @@ TEST_CASE("test json deserialization of std::optional and std::unique_ptr with s
     CHECK_THROWS_WITH(fon::json::deserialize<std::unique_ptr<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
     CHECK(*fon::json::deserialize<std::optional<int32_t>>(fon::json::serialize(std::vector<int32_t>{3})) == 3);
 }
+
+TEST_CASE("test json deserialization of sets with duplicate elements throws", "[json][std][set][unordered_set][deserialize]") {
+    auto input = fon::json::serialize(std::vector<int32_t>{1, 2, 1});
+    CHECK_THROWS_WITH(fon::json::deserialize<std::set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
+    CHECK_THROWS_WITH(fon::json::deserialize<std::unordered_set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
+    CHECK(fon::json::deserialize<std::set<int32_t>>(fon::json::serialize(std::vector<int32_t>{2, 1})) == std::set<int32_t>{1, 2});
+}

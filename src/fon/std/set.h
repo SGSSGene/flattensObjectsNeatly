@@ -5,6 +5,7 @@
 #include "../proxy.h"
 
 #include <cstddef>
+#include <stdexcept>
 #include <set>
 #include <utility>
 
@@ -21,7 +22,9 @@ struct proxy<std::set<T, Args...>> {
             for (size_t i{0}; i < size; ++i) {
                 auto e = getEmpty<T>();
                 cb(i, e);
-                self.emplace(std::move(e));
+                if (!self.emplace(std::move(e)).second) {
+                    throw std::runtime_error("duplicate element in set");
+                }
             }
         }};
     }
