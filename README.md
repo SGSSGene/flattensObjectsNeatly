@@ -95,7 +95,10 @@ struct fon::proxy<Celsius> {
 ```
 
 Containers are described with `fon::List{init, each}` and `fon::Map{init, each}`. See
-`src/fon/std/*.h` for examples. Enums are stored as their underlying integer; they need a fixed
+`src/fon/std/*.h` for examples. Time points of a clock in the clock's own unit (e.g.
+`std::chrono::system_clock::time_point`, whose unit differs between standard libraries) are
+stored as 64-bit nanoseconds since the clock's epoch; note that `steady_clock`'s epoch is
+usually the last boot. Enums are stored as their underlying integer; they need a fixed
 underlying type (`enum class E`, or `enum E : int`), since loading any other value into an
 enum without one is undefined behavior.
 

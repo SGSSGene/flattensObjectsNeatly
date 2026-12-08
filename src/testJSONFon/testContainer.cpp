@@ -670,3 +670,36 @@ TEST_CASE("test json deserialization of sets with duplicate elements throws", "[
     CHECK_THROWS_WITH(fon::json::deserialize<std::unordered_set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
     CHECK(fon::json::deserialize<std::set<int32_t>>(fon::json::serialize(std::vector<int32_t>{2, 1})) == std::set<int32_t>{1, 2});
 }
+
+namespace {
+// a clock with the resolution of libc++'s std::chrono::system_clock
+struct MicrosecondClock {
+    using duration   = std::chrono::microseconds;
+    using rep        = duration::rep;
+    using period     = duration::period;
+    using time_point = std::chrono::time_point<MicrosecondClock>;
+    static auto now() -> time_point { return {}; }
+};
+}
+
+TEST_CASE("test json roundtrip of clock time points in nanoseconds", "[json][std][chrono][time_point][serialize][deserialize]") {
+    // time points in their clock's own (platform dependent) unit are stored as nanoseconds
+    auto data = MicrosecondClock::time_point{std::chrono::microseconds{-1'500'003}};
+    CHECK(fon::json::serialize(data) == fon::json::serialize(int64_t{-1'500'003'000}));
+    CHECK(fon::json::deserialize<MicrosecondClock::time_point>(fon::json::serialize(data)) == data);
+
+    // finer values from other platforms are rounded down
+    CHECK(fon::json::deserialize<MicrosecondClock::time_point>(fon::json::serialize(int64_t{1'999}))
+          == MicrosecondClock::time_point{std::chrono::microseconds{1}});
+
+    // nanoseconds reach about 292 years around the epoch
+    auto far = MicrosecondClock::time_point{std::chrono::hours{24 * 365 * 300}};
+    CHECK_THROWS_AS(fon::json::serialize(far), std::runtime_error);
+
+    // explicit units are kept, e.g. seconds
+    auto secs = std::chrono::sys_seconds{std::chrono::seconds{7}};
+    CHECK(fon::json::serialize(secs) == fon::json::serialize(secs.time_since_epoch().count()));
+
+    auto now = std::chrono::system_clock::now();
+    CHECK(fon::json::deserialize<std::chrono::system_clock::time_point>(fon::json::serialize(now)) == now);
+}

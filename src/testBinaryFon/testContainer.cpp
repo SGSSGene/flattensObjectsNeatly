@@ -1021,3 +1021,36 @@ TEST_CASE("test binary deserialization of sets with duplicate elements throws", 
     CHECK_THROWS_WITH(fon::binary::deserialize<std::unordered_set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
     CHECK(fon::binary::deserialize<std::set<int32_t>>(fon::binary::serialize(std::vector<int32_t>{2, 1})) == std::set<int32_t>{1, 2});
 }
+
+namespace {
+// a clock with the resolution of libc++'s std::chrono::system_clock
+struct MicrosecondClock {
+    using duration   = std::chrono::microseconds;
+    using rep        = duration::rep;
+    using period     = duration::period;
+    using time_point = std::chrono::time_point<MicrosecondClock>;
+    static auto now() -> time_point { return {}; }
+};
+}
+
+TEST_CASE("test binary roundtrip of clock time points in nanoseconds", "[binary][std][chrono][time_point][serialize][deserialize]") {
+    // time points in their clock's own (platform dependent) unit are stored as nanoseconds
+    auto data = MicrosecondClock::time_point{std::chrono::microseconds{-1'500'003}};
+    CHECK(fon::binary::serialize(data) == fon::binary::serialize(int64_t{-1'500'003'000}));
+    CHECK(fon::binary::deserialize<MicrosecondClock::time_point>(fon::binary::serialize(data)) == data);
+
+    // finer values from other platforms are rounded down
+    CHECK(fon::binary::deserialize<MicrosecondClock::time_point>(fon::binary::serialize(int64_t{1'999}))
+          == MicrosecondClock::time_point{std::chrono::microseconds{1}});
+
+    // nanoseconds reach about 292 years around the epoch
+    auto far = MicrosecondClock::time_point{std::chrono::hours{24 * 365 * 300}};
+    CHECK_THROWS_AS(fon::binary::serialize(far), std::runtime_error);
+
+    // explicit units are kept, e.g. seconds
+    auto secs = std::chrono::sys_seconds{std::chrono::seconds{7}};
+    CHECK(fon::binary::serialize(secs) == fon::binary::serialize(secs.time_since_epoch().count()));
+
+    auto now = std::chrono::system_clock::now();
+    CHECK(fon::binary::deserialize<std::chrono::system_clock::time_point>(fon::binary::serialize(now)) == now);
+}

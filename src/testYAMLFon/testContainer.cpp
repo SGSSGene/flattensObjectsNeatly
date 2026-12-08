@@ -590,3 +590,36 @@ TEST_CASE("test yaml deserialization of sets with duplicate elements throws", "[
     CHECK_THROWS_WITH(fon::yaml::deserialize<std::unordered_set<int32_t>>(input), Catch::Matchers::ContainsSubstring("duplicate element in set"));
     CHECK(fon::yaml::deserialize<std::set<int32_t>>(fon::yaml::serialize(std::vector<int32_t>{2, 1})) == std::set<int32_t>{1, 2});
 }
+
+namespace {
+// a clock with the resolution of libc++'s std::chrono::system_clock
+struct MicrosecondClock {
+    using duration   = std::chrono::microseconds;
+    using rep        = duration::rep;
+    using period     = duration::period;
+    using time_point = std::chrono::time_point<MicrosecondClock>;
+    static auto now() -> time_point { return {}; }
+};
+}
+
+TEST_CASE("test yaml roundtrip of clock time points in nanoseconds", "[yaml][std][chrono][time_point][serialize][deserialize]") {
+    // time points in their clock's own (platform dependent) unit are stored as nanoseconds
+    auto data = MicrosecondClock::time_point{std::chrono::microseconds{-1'500'003}};
+    CHECK(fon::yaml::serialize(data).Scalar() == "-1500003000"); // YAML::Node::operator== compares identity
+    CHECK(fon::yaml::deserialize<MicrosecondClock::time_point>(fon::yaml::serialize(data)) == data);
+
+    // finer values from other platforms are rounded down
+    CHECK(fon::yaml::deserialize<MicrosecondClock::time_point>(fon::yaml::serialize(int64_t{1'999}))
+          == MicrosecondClock::time_point{std::chrono::microseconds{1}});
+
+    // nanoseconds reach about 292 years around the epoch
+    auto far = MicrosecondClock::time_point{std::chrono::hours{24 * 365 * 300}};
+    CHECK_THROWS_AS(fon::yaml::serialize(far), std::runtime_error);
+
+    // explicit units are kept, e.g. seconds
+    auto secs = std::chrono::sys_seconds{std::chrono::seconds{7}};
+    CHECK(fon::yaml::serialize(secs).Scalar() == "7");
+
+    auto now = std::chrono::system_clock::now();
+    CHECK(fon::yaml::deserialize<std::chrono::system_clock::time_point>(fon::yaml::serialize(now)) == now);
+}
