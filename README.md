@@ -128,6 +128,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
     ones, e.g. to read data written by an older or newer version of a struct:
     `fon::json::deserialize<Config>(json, fon::keys::lenient)`.
   - Integers are range-checked when loaded. 128-bit integers are stored as decimal strings.
+  - In JSON, NaN and infinities are stored as the strings `"NaN"`, `"Infinity"` and
+    `"-Infinity"`, since JSON numbers cannot represent them.
 - **Binary:**
   - Values are stored in little-endian byte order, sizes as 64-bit integers, so buffers can
     be exchanged between 32/64-bit and little/big-endian machines. Use fixed-width types

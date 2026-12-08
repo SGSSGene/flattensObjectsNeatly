@@ -8,6 +8,7 @@
 #include "utils.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -99,6 +100,15 @@ auto serialize(T const& _input) -> Json::Value {
                     top = Json::Int64(obj);
                 } else {
                     top = Json::UInt64(obj);
+                }
+            } else if constexpr (std::is_floating_point_v<ValueT>) {
+                // json has no NaN/infinity (jsoncpp writes NaN as null), store them as strings
+                if (std::isnan(obj)) {
+                    top = "NaN";
+                } else if (std::isinf(obj)) {
+                    top = obj > 0 ? "Infinity" : "-Infinity";
+                } else {
+                    top = obj;
                 }
             } else {
                 top = obj;
@@ -230,10 +240,24 @@ auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
                                      or std::is_same_v<ValueT, __uint128_t>) {
                     obj = fon::detail::from_string<ValueT>(top.asString());
 #endif
-                } else if constexpr (std::is_same_v<ValueT, float>) {
-                    obj = top.asFloat();
-                } else if constexpr (std::is_same_v<ValueT, double>) {
-                    obj = top.asDouble();
+                } else if constexpr (std::is_same_v<ValueT, float>
+                                     or std::is_same_v<ValueT, double>) {
+                    if (top.isString()) {
+                        auto str = top.asString();
+                        if (str == "NaN") {
+                            obj = std::numeric_limits<ValueT>::quiet_NaN();
+                        } else if (str == "Infinity") {
+                            obj = std::numeric_limits<ValueT>::infinity();
+                        } else if (str == "-Infinity") {
+                            obj = -std::numeric_limits<ValueT>::infinity();
+                        } else {
+                            throw std::runtime_error("invalid floating point value \"" + str + "\"");
+                        }
+                    } else if constexpr (std::is_same_v<ValueT, float>) {
+                        obj = top.asFloat();
+                    } else {
+                        obj = top.asDouble();
+                    }
                 } else if constexpr (std::is_same_v<ValueT, std::string>) {
                     obj = top.asString();
                 } else {
