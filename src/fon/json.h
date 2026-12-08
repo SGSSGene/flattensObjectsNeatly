@@ -215,11 +215,19 @@ auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
                 obj = top;
             } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, ValueT>) {
+                // jsoncpp's as*() convert between types (e.g. 2.7 -> 2), check the type first
+                auto requireType = [&](bool ok, char const* expected) {
+                    if (!ok) {
+                        throw std::runtime_error(std::string{"expected "} + expected);
+                    }
+                };
                 if constexpr (std::is_same_v<ValueT, bool>) {
+                    requireType(top.isBool(), "a boolean");
                     obj = top.asBool();
                 } else if constexpr (std::is_integral_v<ValueT>
                                      and sizeof(ValueT) < sizeof(int64_t)) {
                     // all smaller integer types, including char, wchar_t, char8_t, ...
+                    requireType(top.isInt64(), "an integer");
                     auto v = top.asInt64();
                     if (v < std::numeric_limits<ValueT>::min() or v > std::numeric_limits<ValueT>::max()) {
                         throw std::runtime_error("value out of range");
@@ -229,11 +237,13 @@ auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
                                      and std::is_signed_v<ValueT>
                                      and sizeof(ValueT) == sizeof(int64_t)) {
                     // int64_t, long, long long
+                    requireType(top.isInt64(), "a 64bit integer");
                     obj = static_cast<ValueT>(top.asInt64());
                 } else if constexpr (std::is_integral_v<ValueT>
                                      and std::is_unsigned_v<ValueT>
                                      and sizeof(ValueT) == sizeof(uint64_t)) {
                     // uint64_t, unsigned long, unsigned long long
+                    requireType(top.isUInt64(), "an unsigned 64bit integer");
                     obj = static_cast<ValueT>(top.asUInt64());
 #ifdef __SIZEOF_INT128__
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
@@ -253,12 +263,16 @@ auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
                         } else {
                             throw std::runtime_error("invalid floating point value \"" + str + "\"");
                         }
-                    } else if constexpr (std::is_same_v<ValueT, float>) {
-                        obj = top.asFloat();
                     } else {
-                        obj = top.asDouble();
+                        requireType(top.isNumeric(), "a number");
+                        auto v = top.asDouble();
+                        if (std::isfinite(v) and std::abs(v) > std::numeric_limits<ValueT>::max()) {
+                            throw std::runtime_error("value out of range");
+                        }
+                        obj = static_cast<ValueT>(v);
                     }
                 } else if constexpr (std::is_same_v<ValueT, std::string>) {
+                    requireType(top.isString(), "a string");
                     obj = top.asString();
                 } else {
                     []<bool flag = false>() {

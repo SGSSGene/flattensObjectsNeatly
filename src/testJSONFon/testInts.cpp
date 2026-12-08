@@ -509,3 +509,24 @@ TEST_CASE("test json roundtrip of char and platform dependent integer types", "[
     CHECK_THROWS(fon::json::deserialize<char>(Json::Value{1000}));
     CHECK_THROWS(fon::json::deserialize<char16_t>(Json::Value{-1}));
 }
+
+TEST_CASE("test json deserialization rejects mismatched scalar types", "[json][int][bool][float][string][deserialize]") {
+    // lossy or type-changing conversions are rejected
+    CHECK_THROWS_AS(fon::json::deserialize<int32_t>(Json::Value{2.7}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<int32_t>(Json::Value{"12"}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<int32_t>(Json::Value{true}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<int64_t>(Json::Value{1.5}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<uint64_t>(Json::Value{-1}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<bool>(Json::Value{5}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<bool>(Json::Value{"true"}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<std::string>(Json::Value{12}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<std::string>(Json::Value{false}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<double>(Json::Value{true}), std::runtime_error);
+    CHECK_THROWS_AS(fon::json::deserialize<float>(Json::Value{1e300}), std::runtime_error);
+
+    // lossless conversions still work
+    CHECK(fon::json::deserialize<int32_t>(Json::Value{3.0}) == 3);
+    CHECK(fon::json::deserialize<uint64_t>(Json::Value{Json::Int64{5}}) == 5);
+    CHECK(fon::json::deserialize<double>(Json::Value{5}) == 5.0);
+    CHECK(fon::json::deserialize<float>(Json::Value{0.5}) == 0.5f);
+}
