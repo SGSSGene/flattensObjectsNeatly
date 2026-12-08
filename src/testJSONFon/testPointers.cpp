@@ -373,3 +373,28 @@ TEST_CASE("test json deserialization of null pointers with non-null default", "[
     // a missing key keeps the default
     CHECK(fon::json::deserialize<PtrWithDefault>(Json::Value{Json::objectValue}).ptr == &defaultTarget);
 }
+
+namespace {
+int32_t externalValue{};
+struct PtrErrors {
+    int32_t x{};
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]   % self.x;
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test json serialization of pointers to outside objects throws", "[json][raw][pointer][serialize]") {
+    auto data = PtrErrors{1, &externalValue};
+    CHECK_THROWS_AS(fon::json::serialize(data), std::runtime_error);
+}
+
+TEST_CASE("test json deserialization of unknown pointer paths throws", "[json][raw][pointer][deserialize]") {
+    auto json = Json::Value{};
+    json["x"] = 1;
+    json["ptr"] = "/does/not/exist";
+    CHECK_THROWS_AS(fon::json::deserialize<PtrErrors>(json), std::runtime_error);
+}

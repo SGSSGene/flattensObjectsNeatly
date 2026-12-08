@@ -114,8 +114,8 @@ restored to point into the loaded object. They must therefore point to something
 object being saved:
 
 - `nullptr` round-trips in all formats.
-- A pointer to an object outside the saved data makes `fon::binary::serialize` throw.
-  JSON and YAML store it as null.
+- Saving a pointer to an object outside the saved data throws `std::runtime_error`.
+- Loading a path that does not exist in the loaded object throws `std::runtime_error`.
 
 Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
 

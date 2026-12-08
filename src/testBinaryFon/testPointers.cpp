@@ -504,3 +504,25 @@ TEST_CASE("test binary roundtrip of raw pointers into recursive types", "[binary
     CHECK(res.selected[2] == &res.root.children[1].children[0]);
     CHECK(res.selected[3] == &res.root.children[0]);
 }
+
+namespace {
+struct PtrUnknownPath {
+    int32_t x{};
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]   % self.x;
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test binary deserialization of unknown pointer paths throws", "[binary][raw][pointer][deserialize]") {
+    auto data = PtrUnknownPath{1, nullptr};
+    data.ptr = &data.x;
+    auto buffer = fon::binary::serialize(data);
+    // the path "/x" is stored last, change it to "/y"
+    REQUIRE(buffer.back() == std::byte{'x'});
+    buffer.back() = std::byte{'y'};
+    CHECK_THROWS_AS(fon::binary::deserialize<PtrUnknownPath>(buffer), std::runtime_error);
+}

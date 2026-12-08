@@ -329,3 +329,42 @@ TEST_CASE("test yaml roundtrip of raw pointers into recursive types", "[yaml][st
     CHECK(res.selected[2] == &res.root.children[1].children[0]);
     CHECK(res.selected[3] == &res.root.children[0]);
 }
+
+namespace {
+int32_t externalValue{};
+struct PtrErrors {
+    int32_t x{};
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["x"]   % self.x;
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test yaml serialization of pointers to outside objects throws", "[yaml][raw][pointer][serialize]") {
+    auto data = PtrErrors{1, &externalValue};
+    CHECK_THROWS_AS(fon::yaml::serialize(data), std::runtime_error);
+}
+
+TEST_CASE("test yaml deserialization of unknown pointer paths throws", "[yaml][raw][pointer][deserialize]") {
+    CHECK_THROWS_AS(fon::yaml::deserialize<PtrErrors>(YAML::Load("{x: 1, ptr: /does/not/exist}")), std::runtime_error);
+}
+
+namespace {
+int32_t defaultTarget{};
+struct PtrWithDefault {
+    int32_t* ptr{&defaultTarget}; // non-null default
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test yaml deserialization of null pointers with non-null default", "[yaml][raw][pointer][deserialize]") {
+    auto node = fon::yaml::serialize(PtrWithDefault{nullptr});
+    CHECK(fon::yaml::deserialize<PtrWithDefault>(node).ptr == nullptr);
+    CHECK(fon::yaml::deserialize<PtrWithDefault>(YAML::Load("{}")).ptr == &defaultTarget);
+}

@@ -277,7 +277,10 @@ struct PointerFixups {
                     auto iter = map->find(reinterpret_cast<std::uintptr_t>(ptr));
                     if (iter != map->end()) {
                         auto target = targets.find(iter->second);
-                        const_cast<Ptr&>(ptr) = target != targets.end() ? target->second : nullptr;
+                        if (target == targets.end()) {
+                            throw std::runtime_error("error deserializing (pointer target \"" + iter->second + "\" not found)");
+                        }
+                        const_cast<Ptr&>(ptr) = target->second;
                     }
                 }, root);
             });

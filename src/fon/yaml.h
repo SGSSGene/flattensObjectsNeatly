@@ -81,9 +81,14 @@ auto serialize(T const& _input) -> YAML::Node {
                 top = stackVisit(value);
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {
-            if (auto key = pointerPaths.find(obj)) {
-                top = *key;
+            if (obj == nullptr) {
+                return; // stored as null
             }
+            auto key = pointerPaths.find(obj);
+            if (!key) {
+                throw std::runtime_error("error serializing (pointer to object outside of serialized data)");
+            }
+            top = *key;
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (serialization)");
@@ -131,6 +136,12 @@ auto deserialize(YAML::Node root) -> T {
 
         if (not top.IsDefined()) {
             return;
+        }
+        if constexpr (std::is_pointer_v<ValueT>) {
+            if (top.IsNull()) {
+                obj = nullptr;
+                return;
+            }
         }
 
         try {
