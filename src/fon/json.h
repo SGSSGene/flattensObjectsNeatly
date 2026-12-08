@@ -314,7 +314,9 @@ auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
                     using Key = std::remove_cvref_t<decltype(key)>;
                     static bool const keyIsString = serialize(getEmpty<Key>()).isString();
                     auto keyNode = Json::Value{*iter};
-                    if (!keyIsString) {
+                    // NaN and infinities are saved as strings (see serialize), not as json text
+                    bool const isNonFinite = *iter == "NaN" or *iter == "Infinity" or *iter == "-Infinity";
+                    if (!keyIsString and !isNonFinite) {
                         auto builder = Json::CharReaderBuilder{};
                         builder["failIfExtra"] = true;
                         auto reader = std::unique_ptr<Json::CharReader>{builder.newCharReader()};
