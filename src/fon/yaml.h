@@ -131,7 +131,7 @@ struct StackGuard final {
 };
 
 template <typename T>
-auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::lenient) -> T {
+auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::strict) -> T {
 
     auto res = getEmpty<T>();
     std::vector<YAML::Node> nodeStack{root};
@@ -219,7 +219,8 @@ auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::lenient) -> T {
                         return std::string{emit.c_str()};
                     }();
                     if (keyMode == fon::keys::strict) {
-                        if (!top.IsMap() or !top[fakeKey].IsDefined()) {
+                        // sequences are accepted for integer keys (e.g. std::tuple), like in lenient mode
+                        if (!top[fakeKey].IsDefined()) {
                             throw std::runtime_error("missing key \"" + fakeKey + "\"");
                         }
                         knownKeys.push_back(fakeKey);
@@ -231,12 +232,16 @@ auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::lenient) -> T {
                     forwarded = true;
                     visitor % value;
                 });
-                if (keyMode == fon::keys::strict and !forwarded and top.IsMap()) {
-                    for (auto const& entry : top) {
-                        auto name = entry.first.Scalar();
-                        if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
-                            throw std::runtime_error("unknown key \"" + name + "\"");
+                if (keyMode == fon::keys::strict and !forwarded) {
+                    if (top.IsMap()) {
+                        for (auto const& entry : top) {
+                            auto name = entry.first.Scalar();
+                            if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
+                                throw std::runtime_error("unknown key \"" + name + "\"");
+                            }
                         }
+                    } else if (top.IsSequence() and top.size() > knownKeys.size()) {
+                        throw std::runtime_error("unknown key \"" + std::to_string(knownKeys.size()) + "\"");
                     }
                 }
             } else if constexpr (std::is_pointer_v<ValueT>) {

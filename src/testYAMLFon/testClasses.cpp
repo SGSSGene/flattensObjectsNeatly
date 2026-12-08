@@ -165,12 +165,13 @@ TEST_CASE("test yaml deserialization with strict keys", "[yaml][struct][strict][
     CHECK(res.inner.m == data.inner.m);
 
     auto missing = YAML::Load("{x: 1, inner: {m: {k: 3}}, opt: ~}");
-    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(missing));
+    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(missing, fon::keys::lenient));
     CHECK_THROWS_WITH(fon::yaml::deserialize<StrictOuter>(missing, fon::keys::strict),
                       Catch::Matchers::ContainsSubstring("/inner") && Catch::Matchers::ContainsSubstring("missing key \"a\""));
 
     auto unknown = YAML::Load("{x: 1, inner: {a: 2, b: 5, m: {k: 3}}, opt: ~}");
-    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(unknown));
+    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(unknown, fon::keys::lenient));
     CHECK_THROWS_WITH(fon::yaml::deserialize<StrictOuter>(unknown, fon::keys::strict),
                       Catch::Matchers::ContainsSubstring("unknown key \"b\""));
+    CHECK_THROWS(fon::yaml::deserialize<StrictOuter>(unknown)); // strict is the default
 }

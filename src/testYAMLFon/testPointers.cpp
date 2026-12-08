@@ -366,5 +366,5 @@ struct PtrWithDefault {
 TEST_CASE("test yaml deserialization of null pointers with non-null default", "[yaml][raw][pointer][deserialize]") {
     auto node = fon::yaml::serialize(PtrWithDefault{nullptr});
     CHECK(fon::yaml::deserialize<PtrWithDefault>(node).ptr == nullptr);
-    CHECK(fon::yaml::deserialize<PtrWithDefault>(YAML::Load("{}")).ptr == &defaultTarget);
+    CHECK(fon::yaml::deserialize<PtrWithDefault>(YAML::Load("{}"), fon::keys::lenient).ptr == &defaultTarget);
 }

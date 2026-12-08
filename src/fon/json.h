@@ -177,7 +177,7 @@ struct StackGuard final {
 };
 
 template <typename T>
-auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::lenient) -> T {
+auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
 
     auto res = getEmpty<T>();
     std::vector<Json::Value const*> nodeStack{&root};

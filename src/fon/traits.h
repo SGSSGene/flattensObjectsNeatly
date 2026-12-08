@@ -17,7 +17,7 @@ namespace fon {
 enum class ctor : uint8_t {};
 
 // how json/yaml deserialization treats struct keys that are missing from the input
-// or unknown to the struct: lenient ignores them, strict throws
+// or unknown to the struct: strict (the default) throws, lenient ignores them
 enum class keys : uint8_t { lenient, strict };
 
 template <typename T>

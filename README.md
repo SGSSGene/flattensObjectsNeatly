@@ -123,10 +123,10 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
 
 - **JSON / YAML:**
   - Struct members and map entries are matched by key, so their order does not matter.
-  - Keys missing from the input leave the member at its default value; unknown keys are
-    ignored. This makes adding fields backward compatible.
-    Pass `fon::keys::strict` to make both an error:
-    `fon::json::deserialize<Config>(json, fon::keys::strict)`.
+  - Struct keys missing from the input and keys unknown to the struct are errors. Pass
+    `fon::keys::lenient` to keep the default value for missing keys and ignore unknown
+    ones, e.g. to read data written by an older or newer version of a struct:
+    `fon::json::deserialize<Config>(json, fon::keys::lenient)`.
   - Integers are range-checked when loaded. 128-bit integers are stored as decimal strings.
 - **Binary:**
   - Values are stored in little-endian byte order, sizes as 64-bit integers, so buffers can

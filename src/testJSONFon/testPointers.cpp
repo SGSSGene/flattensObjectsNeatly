@@ -371,7 +371,7 @@ TEST_CASE("test json deserialization of null pointers with non-null default", "[
     // explicit null loads as nullptr
     CHECK(fon::json::deserialize<PtrWithDefault>(json).ptr == nullptr);
     // a missing key keeps the default
-    CHECK(fon::json::deserialize<PtrWithDefault>(Json::Value{Json::objectValue}).ptr == &defaultTarget);
+    CHECK(fon::json::deserialize<PtrWithDefault>(Json::Value{Json::objectValue}, fon::keys::lenient).ptr == &defaultTarget);
 }
 
 namespace {

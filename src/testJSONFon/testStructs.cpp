@@ -130,14 +130,15 @@ TEST_CASE("test json deserialization with strict keys", "[json][struct][strict][
     }
     SECTION("missing key throws") {
         json["inner"].removeMember("a");
-        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json));
+        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json, fon::keys::lenient));
         CHECK_THROWS_WITH(fon::json::deserialize<StrictOuter>(json, fon::keys::strict),
                           Catch::Matchers::ContainsSubstring("/inner") && Catch::Matchers::ContainsSubstring("missing key \"a\""));
     }
     SECTION("unknown key throws") {
         json["inner"]["b"] = 5;
-        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json));
+        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json, fon::keys::lenient));
         CHECK_THROWS_WITH(fon::json::deserialize<StrictOuter>(json, fon::keys::strict),
                           Catch::Matchers::ContainsSubstring("unknown key \"b\""));
+        CHECK_THROWS(fon::json::deserialize<StrictOuter>(json)); // strict is the default
     }
 }
