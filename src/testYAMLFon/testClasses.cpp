@@ -188,3 +188,33 @@ TEST_CASE("test yaml deserialization of structs without keys", "[yaml][struct][s
     CHECK_THROWS_WITH(fon::yaml::deserialize<std::tuple<>>(YAML::Load("abc")), Catch::Matchers::ContainsSubstring("expected a map"));
     CHECK_NOTHROW(fon::yaml::deserialize<NoKeys>(YAML::Load("5"), fon::keys::lenient));
 }
+
+namespace {
+struct UnchangedInner {
+    int32_t a{1};
+};
+struct UnchangedOuter {
+    int32_t x{};
+    UnchangedInner in;
+    std::vector<int32_t> v;
+};
+}
+
+TEST_CASE("test yaml deserialization leaves the input unchanged", "[yaml][struct][deserialize]") {
+    for (auto text : {"{x: 1, in: ~, v: [1, 2]}", "{x: 1, v: ~}", "{x: 1, in: {a: 2, b: 3}, v: []}"}) {
+        INFO(text);
+        auto node = YAML::Load(text);
+        auto before = YAML::Dump(node);
+        try { (void)fon::yaml::deserialize<UnchangedOuter>(node); } catch (std::exception const&) {}
+        CHECK(YAML::Dump(node) == before);
+        (void)fon::yaml::deserialize<UnchangedOuter>(node, fon::keys::lenient);
+        CHECK(YAML::Dump(node) == before);
+    }
+
+    // tuples saved as sequences
+    auto node = YAML::Load("[1, abc]");
+    auto before = YAML::Dump(node);
+    auto res = fon::yaml::deserialize<std::tuple<int32_t, std::string>>(node);
+    CHECK(res == std::tuple<int32_t, std::string>{1, "abc"});
+    CHECK(YAML::Dump(node) == before);
+}

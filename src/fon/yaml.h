@@ -8,6 +8,7 @@
 #include "utils.h"
 
 #include <algorithm>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -144,7 +145,8 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
     auto path = std::vector<std::string>{}; // path of the current node, for error messages
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
-        auto top = nodeStack.back();
+        // const: the non-const operator[] would modify the caller's input (e.g. turn null into a map)
+        YAML::Node const top = nodeStack.back();
 
         if (not top.IsDefined()) {
             return;
@@ -229,14 +231,25 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
                         emit << serialize(key);
                         return std::string{emit.c_str()};
                     }();
+                    // sequences are accepted for integer keys (e.g. std::tuple), looked up by index
+                    auto child = [&]() -> YAML::Node {
+                        if (top.IsSequence()) {
+                            size_t idx{};
+                            auto last = fakeKey.data() + fakeKey.size();
+                            auto [ptr, ec] = std::from_chars(fakeKey.data(), last, idx);
+                            if (ec == std::errc{} and ptr == last and idx < top.size()) {
+                                return top[idx];
+                            }
+                        }
+                        return top[fakeKey]; // undefined if missing
+                    }();
                     if (keyMode == fon::keys::strict) {
-                        // sequences are accepted for integer keys (e.g. std::tuple), like in lenient mode
-                        if (!top[fakeKey].IsDefined()) {
+                        if (!child.IsDefined()) {
                             throw std::runtime_error("missing key \"" + fakeKey + "\"");
                         }
                         knownKeys.push_back(fakeKey);
                     }
-                    auto g = StackGuard{nodeStack, top[fakeKey]};
+                    auto g = StackGuard{nodeStack, child};
                     auto p = fon::detail::PathGuard{path, fakeKey};
                     visitor % value;
                 }, [&](auto& value) {
