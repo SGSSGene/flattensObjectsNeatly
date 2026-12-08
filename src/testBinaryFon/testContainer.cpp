@@ -976,3 +976,32 @@ TEST_CASE("test binary format is fixed little-endian with 64bit sizes", "[binary
     auto keyLen = sizeof(uint64_t) + 3; // key "ptr"
     CHECK(std::all_of(nullBuffer.begin() + keyLen, nullBuffer.begin() + keyLen + 8, [](std::byte b) { return b == std::byte{0xff}; }));
 }
+
+namespace {
+struct EmptyElement {
+    auto operator<=>(EmptyElement const&) const = default;
+};
+}
+
+TEST_CASE("test binary roundtrip of containers with zero-size elements", "[binary][std][vector][map][serialize][deserialize]") {
+    auto vec = std::vector<EmptyElement>(5);
+    CHECK(fon::binary::serialize(vec).size() == sizeof(uint64_t)); // only the size is stored
+    CHECK(fon::binary::deserialize<decltype(vec)>(fon::binary::serialize(vec)).size() == 5);
+
+    auto tuples = std::vector<std::tuple<>>(3);
+    CHECK(fon::binary::deserialize<decltype(tuples)>(fon::binary::serialize(tuples)).size() == 3);
+
+    auto map = std::map<EmptyElement, EmptyElement>{{EmptyElement{}, EmptyElement{}}};
+    CHECK(fon::binary::deserialize<decltype(map)>(fon::binary::serialize(map)).size() == 1);
+
+    auto ptr = std::make_unique<EmptyElement>();
+    CHECK(fon::binary::deserialize<decltype(ptr)>(fon::binary::serialize(ptr)) != nullptr);
+
+    auto opt = std::optional<EmptyElement>{EmptyElement{}};
+    CHECK(fon::binary::deserialize<decltype(opt)>(fon::binary::serialize(opt)).has_value());
+
+    // elements that need bytes are still checked against the buffer size
+    auto ints = fon::binary::serialize(std::vector<int32_t>{1, 2});
+    ints[0] = std::byte{0xff}; // claims 255 elements
+    CHECK_THROWS_AS(fon::binary::deserialize<std::vector<int32_t>>(ints), std::runtime_error);
+}

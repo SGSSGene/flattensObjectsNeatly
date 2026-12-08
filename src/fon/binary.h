@@ -120,6 +120,25 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
     return buffer;
 }
 
+// true if the elements of a container are stored as zero bytes (e.g. empty structs),
+// then the number of elements can not be checked against the buffer size
+template <typename C>
+auto hasZeroSizeElements() -> bool {
+    if constexpr (requires { typename C::key_type; typename C::mapped_type; }) {
+        static bool const zero = serialize(getEmpty<typename C::key_type>()).empty()
+                                 and serialize(getEmpty<typename C::mapped_type>()).empty();
+        return zero;
+    } else if constexpr (requires { typename C::value_type; }) {
+        static bool const zero = serialize(getEmpty<typename C::value_type>()).empty();
+        return zero;
+    } else if constexpr (requires { typename C::element_type; }) { // std::unique_ptr
+        static bool const zero = serialize(getEmpty<typename C::element_type>()).empty();
+        return zero;
+    } else {
+        return false;
+    }
+}
+
 template <typename T>
 auto deserialize(std::span<std::byte const> buffer) -> T {
 
@@ -173,7 +192,10 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
     auto res = getEmpty<T>();
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
+    // set by a container proxy (e.g. std::vector) for the fon::List/fon::Map it forwards to
+    bool forwardedZeroSizeElements{false};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
+        bool const zeroSizeElements = std::exchange(forwardedZeroSizeElements, false);
         if constexpr (std::is_arithmetic_v<ValueT>) {
             readValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
@@ -183,14 +205,18 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
             readContigous(&obj[0], len);
         } else if constexpr (fon::has_list_adapter_v<ValueT>) {
             auto size = readSize();
-            requireBytes(size); // every element needs at least one byte
+            if (!zeroSizeElements and !hasZeroSizeElements<ValueT>()) {
+                requireBytes(size); // every element needs at least one byte
+            }
             auto adapter = fon::list_adapter<ValueT>{obj, size};
             adapter.visit([&](size_t /*idx*/, auto& value) {
                 visitor % value;
             });
         } else if constexpr (fon::has_map_adapter_v<ValueT>) {
             auto size = readSize();
-            requireBytes(size); // every element needs at least one byte
+            if (!zeroSizeElements and !hasZeroSizeElements<ValueT>()) {
+                requireBytes(size); // every element needs at least one byte
+            }
             auto adapter = fon::map_adapter<ValueT>{obj, size};
             adapter.visit([&](auto& key, auto& value) {
                 visitor % key;
@@ -208,6 +234,10 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
                 }
                 visitor % value;
             }, [&](auto& value) {
+                using Forwarded = std::remove_cvref_t<decltype(value)>;
+                if constexpr (fon::has_list_adapter_v<Forwarded> or fon::has_map_adapter_v<Forwarded>) {
+                    forwardedZeroSizeElements = hasZeroSizeElements<ValueT>();
+                }
                 visitor % value;
             });
         } else if constexpr (std::is_pointer_v<ValueT>) {

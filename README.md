@@ -134,6 +134,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
     (`int32_t`, not `long`) for portable data.
   - Struct members must appear in the same order as they were saved; there is no versioning.
   - Truncated or corrupted input throws `std::runtime_error` and never reads out of bounds.
+    Exception: the size of a container whose elements are stored as zero bytes (e.g. empty
+    structs) cannot be checked against the input, a corrupted size can exhaust memory.
 
 ## Errors
 
