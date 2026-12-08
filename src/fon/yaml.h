@@ -226,9 +226,14 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
                 adapter.visit([&](auto& key, auto& value) {
                     //!TODO
                     //!WORKAROUND for bug: https://github.com/jbeder/yaml-cpp/issues/979
+                    // the key as string, its scalar value (not its yaml text, which may be quoted)
                     auto fakeKey = [&]() {
+                        auto keyNode = serialize(key);
+                        if (keyNode.IsScalar()) {
+                            return keyNode.Scalar();
+                        }
                         YAML::Emitter emit;
-                        emit << serialize(key);
+                        emit << keyNode;
                         return std::string{emit.c_str()};
                     }();
                     // sequences are accepted for integer keys (e.g. std::tuple), looked up by index

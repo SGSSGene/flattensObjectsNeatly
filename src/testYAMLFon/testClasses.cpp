@@ -218,3 +218,31 @@ TEST_CASE("test yaml deserialization leaves the input unchanged", "[yaml][struct
     CHECK(res == std::tuple<int32_t, std::string>{1, "abc"});
     CHECK(YAML::Dump(node) == before);
 }
+
+namespace {
+struct QuotedKeys {
+    int32_t a{}, b{}, c{}, d{}, e{}, f{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["a: b"] % self.a;
+        visitor["true"] % self.b;
+        visitor[""]     % self.c;
+        visitor["null"] % self.d;
+        visitor["#x"]   % self.e;
+        visitor["123"]  % self.f;
+    }
+};
+auto operator==(QuotedKeys const& l, QuotedKeys const& r) -> bool {
+    return std::tie(l.a, l.b, l.c, l.d, l.e, l.f) == std::tie(r.a, r.b, r.c, r.d, r.e, r.f);
+}
+}
+
+TEST_CASE("test yaml roundtrip of struct keys that need quoting", "[yaml][struct][serialize][deserialize]") {
+    auto data = QuotedKeys{1, 2, 3, 4, 5, 6};
+    YAML::Emitter emit;
+    emit << fon::yaml::serialize(data);
+    INFO(emit.c_str());
+    CHECK(fon::yaml::deserialize<QuotedKeys>(fon::yaml::serialize(data)) == data);
+    CHECK(fon::yaml::deserialize<QuotedKeys>(YAML::Load(emit.c_str())) == data);
+    CHECK(fon::yaml::deserialize<QuotedKeys>(YAML::Load(emit.c_str()), fon::keys::lenient) == data);
+}
