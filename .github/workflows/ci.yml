@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Simon Gene Gottlieb
+# SPDX-License-Identifier: CC0-1.0
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gcc
+            cxx: g++
+            flags: ""
+          - name: clang
+            cxx: clang++
+            flags: ""
+          - name: gcc 32-bit
+            cxx: g++
+            flags: "-m32"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install 32-bit toolchain
+        if: matrix.flags == '-m32'
+        run: sudo apt-get update && sudo apt-get install -y g++-multilib
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DCMAKE_CXX_FLAGS="${{ matrix.flags }}"
+
+      - name: Build
+        run: cmake --build build --parallel 4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure

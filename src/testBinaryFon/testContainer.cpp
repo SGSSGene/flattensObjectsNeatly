@@ -912,8 +912,8 @@ TEST_CASE("test binary roundtrip of std::map with ctor-only values", "[binary][s
 
 TEST_CASE("test binary deserialization of std::map with duplicate keys", "[binary][std][map][deserialize]") {
     auto input = fon::binary::serialize(std::map<int32_t, int32_t>{{1, 10}, {2, 20}});
-    REQUIRE(input.size() == sizeof(size_t) + 4 * sizeof(int32_t));
-    input[sizeof(size_t) + 2 * sizeof(int32_t)] = std::byte{0x01}; // second key 2 -> 1
+    REQUIRE(input.size() == sizeof(uint64_t) + 4 * sizeof(int32_t));
+    input[sizeof(uint64_t) + 2 * sizeof(int32_t)] = std::byte{0x01}; // second key 2 -> 1
     CHECK_THROWS_AS((fon::binary::deserialize<std::map<int32_t, int32_t>>(input)), std::runtime_error);
     CHECK_THROWS_AS((fon::binary::deserialize<std::unordered_map<int32_t, int32_t>>(input)), std::runtime_error);
 }
@@ -926,16 +926,19 @@ TEST_CASE("test binary roundtrip of non-ascii std::filesystem::path", "[binary][
 }
 
 TEST_CASE("test binary deserialization of corrupted lengths", "[binary][corrupted][deserialize]") {
-    auto withSize = [](size_t size, std::vector<std::byte> tail = {}) {
-        auto buffer = std::vector<std::byte>(sizeof(size_t));
-        std::memcpy(buffer.data(), &size, sizeof(size));
+    // sizes are stored as 64bit little-endian integers
+    auto withSize = [](uint64_t size, std::vector<std::byte> tail = {}) {
+        auto buffer = std::vector<std::byte>(sizeof(size));
+        for (size_t i{0}; i < sizeof(size); ++i) {
+            buffer[i] = static_cast<std::byte>(size >> (8 * i));
+        }
         buffer.insert(buffer.end(), tail.begin(), tail.end());
         return buffer;
     };
-    auto const huge = std::numeric_limits<size_t>::max() - 3; // index + len wraps around
+    auto const huge = std::numeric_limits<uint64_t>::max() - 3; // index + len wraps around
     auto const tail = std::vector<std::byte>(16, std::byte{0x01});
 
-    for (auto size : {huge, size_t{1} << 40, size_t{17}}) {
+    for (auto size : {huge, uint64_t{1} << 40, uint64_t{17}}) {
         INFO("size: " << size);
         auto input = withSize(size, tail);
         CHECK_THROWS_AS(fon::binary::deserialize<std::string>(input), std::runtime_error);

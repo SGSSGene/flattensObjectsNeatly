@@ -325,8 +325,8 @@ TEST_CASE("test binary roundtrip of raw pointers into string keyed maps and pair
 TEST_CASE("test binary deserialization of raw pointers with corrupted key size", "[binary][raw][pointer][corrupted][deserialize]") {
     auto buffer = fon::binary::serialize(NullPtr{});
     // layout: key "ptr" (size + 3 bytes), key size of the pointer
-    auto offset = sizeof(size_t) + 3;
-    auto size = std::numeric_limits<size_t>::max() - 1;
+    auto offset = sizeof(uint64_t) + 3;
+    auto size = std::numeric_limits<uint64_t>::max() - 1; // sizes are stored as 64bit integers
     std::memcpy(&buffer[offset], &size, sizeof(size));
     CHECK_THROWS_AS(fon::binary::deserialize<NullPtr>(buffer), std::runtime_error);
 }
