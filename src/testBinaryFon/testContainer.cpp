@@ -1008,3 +1008,9 @@ TEST_CASE("test binary roundtrip of containers with zero-size elements", "[binar
     ints[0] = std::byte{0xff}; // claims 255 elements
     CHECK_THROWS_AS(fon::binary::deserialize<std::vector<int32_t>>(ints), std::runtime_error);
 }
+
+TEST_CASE("test binary deserialization of std::optional and std::unique_ptr with several elements throws", "[binary][std][optional][unique_ptr][corrupted][deserialize]") {
+    auto input = fon::binary::serialize(std::vector<int32_t>{1, 2});
+    CHECK_THROWS_WITH(fon::binary::deserialize<std::optional<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+    CHECK_THROWS_WITH(fon::binary::deserialize<std::unique_ptr<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+}

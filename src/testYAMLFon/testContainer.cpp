@@ -576,3 +576,10 @@ TEST_CASE("test yaml deserialization of scalars into containers throws", "[yaml]
     CHECK(res.map.empty());
     CHECK(!res.opt);
 }
+
+TEST_CASE("test yaml deserialization of std::optional and std::unique_ptr with several elements throws", "[yaml][std][optional][unique_ptr][deserialize]") {
+    auto input = fon::yaml::serialize(std::vector<int32_t>{1, 2});
+    CHECK_THROWS_WITH(fon::yaml::deserialize<std::optional<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<std::unique_ptr<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+    CHECK(*fon::yaml::deserialize<std::optional<int32_t>>(fon::yaml::serialize(std::vector<int32_t>{3})) == 3);
+}

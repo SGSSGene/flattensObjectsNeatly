@@ -653,3 +653,10 @@ TEST_CASE("test json roundtrip of maps with non-string keys", "[json][std][map][
         CHECK(fon::json::deserialize<decltype(data)>(fon::json::serialize(data)) == data);
     }
 }
+
+TEST_CASE("test json deserialization of std::optional and std::unique_ptr with several elements throws", "[json][std][optional][unique_ptr][deserialize]") {
+    auto input = fon::json::serialize(std::vector<int32_t>{1, 2});
+    CHECK_THROWS_WITH(fon::json::deserialize<std::optional<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+    CHECK_THROWS_WITH(fon::json::deserialize<std::unique_ptr<int32_t>>(input), Catch::Matchers::ContainsSubstring("expects 0 or 1 elements"));
+    CHECK(*fon::json::deserialize<std::optional<int32_t>>(fon::json::serialize(std::vector<int32_t>{3})) == 3);
+}
