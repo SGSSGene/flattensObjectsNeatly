@@ -578,3 +578,34 @@ TEST_CASE("test json serialization of std::filesystem::path as utf8", "[json][st
     auto node = fon::json::serialize(std::filesystem::path{u8"über"});
     CHECK(node.asString() == "\xc3\xbc" "ber");
 }
+
+namespace {
+struct ContainerTypes {
+    std::vector<int32_t> list;
+    std::map<std::string, int32_t> map;
+    std::optional<int32_t> opt;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["list"] % self.list;
+        visitor["map"]  % self.map;
+        visitor["opt"]  % self.opt;
+    }
+};
+}
+
+TEST_CASE("test json deserialization of scalars into containers throws", "[json][std][vector][map][deserialize]") {
+    for (auto const& [key, value] : std::vector<std::pair<std::string, Json::Value>>{
+            {"list", Json::Value{"abc"}}, {"list", Json::Value{5}}, {"list", Json::Value{Json::objectValue}},
+            {"map",  Json::Value{"abc"}}, {"map",  Json::Value{5}}, {"map",  Json::Value{Json::arrayValue}},
+            {"opt",  Json::Value{5}}}) {
+        INFO(key << ": " << value.toStyledString());
+        auto json = Json::Value{Json::objectValue};
+        json[key] = value;
+        CHECK_THROWS_AS(fon::json::deserialize<ContainerTypes>(json), std::runtime_error);
+    }
+    // empty containers are fine
+    auto res = fon::json::deserialize<ContainerTypes>(fon::json::serialize(ContainerTypes{}));
+    CHECK(res.list.empty());
+    CHECK(res.map.empty());
+    CHECK(!res.opt);
+}

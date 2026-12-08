@@ -170,6 +170,10 @@ auto deserialize(YAML::Node root) -> T {
                     obj = top.template as<ValueT>();
                 }
             } else if constexpr (fon::has_list_adapter_v<ValueT>) {
+                // empty lists are saved as null
+                if (!top.IsSequence() and !top.IsNull()) {
+                    throw std::runtime_error("expected a sequence");
+                }
                 auto adapter = fon::list_adapter<ValueT>{obj, top.size()};
                 adapter.visit([&](size_t idx, auto& value) {
                     auto g = StackGuard{nodeStack, top[idx]};
@@ -177,6 +181,10 @@ auto deserialize(YAML::Node root) -> T {
                     visitor % value;
                 });
             } else if constexpr (fon::has_map_adapter_v<ValueT>) {
+                // empty maps are saved as null
+                if (!top.IsMap() and !top.IsNull()) {
+                    throw std::runtime_error("expected a map");
+                }
                 auto adapter = fon::map_adapter<ValueT>{obj, top.size()};
                 auto iter = top.begin();
                 adapter.visit([&](auto& key, auto& value) {

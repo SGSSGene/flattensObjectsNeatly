@@ -548,3 +548,31 @@ TEST_CASE("test yaml deserialization of std::unique_ptr<YAML::Node>", "[yaml][st
     REQUIRE(res);
     CHECK((*res)["a"].as<int>() == 1);
 }
+
+namespace {
+struct ContainerTypes {
+    std::vector<int32_t> list;
+    std::map<std::string, int32_t> map;
+    std::optional<int32_t> opt;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["list"] % self.list;
+        visitor["map"]  % self.map;
+        visitor["opt"]  % self.opt;
+    }
+};
+}
+
+TEST_CASE("test yaml deserialization of scalars into containers throws", "[yaml][std][vector][map][deserialize]") {
+    for (auto const* input : {"{list: abc}", "{list: 5}", "{list: {a: 1}}",
+                              "{map: abc}", "{map: 5}", "{map: [1, 2]}",
+                              "{opt: 5}"}) {
+        INFO(input);
+        CHECK_THROWS_AS(fon::yaml::deserialize<ContainerTypes>(YAML::Load(input)), std::runtime_error);
+    }
+    // empty containers (saved as null) are fine
+    auto res = fon::yaml::deserialize<ContainerTypes>(fon::yaml::serialize(ContainerTypes{}));
+    CHECK(res.list.empty());
+    CHECK(res.map.empty());
+    CHECK(!res.opt);
+}

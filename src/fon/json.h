@@ -227,6 +227,9 @@ auto deserialize(Json::Value root) -> T {
                     }();
                 }
             } else if constexpr (fon::has_list_adapter_v<ValueT>) {
+                if (!top.isArray()) {
+                    throw std::runtime_error("expected an array");
+                }
                 auto adapter = fon::list_adapter<ValueT>{obj, top.size()};
                 adapter.visit([&](size_t idx, auto& value) {
                     auto g = StackGuard{nodeStack, top[Json::ArrayIndex(idx)]};
@@ -234,6 +237,9 @@ auto deserialize(Json::Value root) -> T {
                     visitor % value;
                 });
             } else if constexpr (fon::has_map_adapter_v<ValueT>) {
+                if (!top.isObject()) {
+                    throw std::runtime_error("expected an object");
+                }
                 auto adapter = fon::map_adapter<ValueT>{obj, top.size()};
                 auto members = top.getMemberNames();
                 auto iter = begin(members);
