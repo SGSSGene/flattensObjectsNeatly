@@ -118,6 +118,10 @@ auto from_string(std::string_view s) -> T {
 }
 #endif
 
+// types a backend stores as a whole (e.g. Json::Value), filter does not look inside them
+template <typename T>
+constexpr bool is_opaque_v = false;
+
 // elements that can serve as their own path element (independent of the iteration order)
 template <typename T>
 constexpr bool is_path_key_v = std::is_integral_v<T> or std::is_same_v<T, std::string>;
@@ -187,7 +191,7 @@ void filter(CB cb, T const& t) {
             }, [&](auto& value) {
                 visitor % value;
             });
-        } else if constexpr (std::is_pointer_v<ValueT> or isTarget) {
+        } else if constexpr (std::is_pointer_v<ValueT> or isTarget or detail::is_opaque_v<ValueT>) {
             // leaf (targets without reflect, e.g. Json::Value, are not entered)
         } else {
             []<bool flag = false>() {

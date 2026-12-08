@@ -21,6 +21,9 @@
 #include <utility>
 #include <vector>
 
+template <>
+inline constexpr bool fon::detail::is_opaque_v<Json::Value> = true;
+
 namespace fon::json {
 
 namespace detail {

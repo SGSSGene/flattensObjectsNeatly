@@ -398,3 +398,35 @@ TEST_CASE("test json deserialization of unknown pointer paths throws", "[json][r
     json["ptr"] = "/does/not/exist";
     CHECK_THROWS_AS(fon::json::deserialize<PtrErrors>(json), std::runtime_error);
 }
+
+namespace {
+struct PtrWithJsonValue {
+    Json::Value raw;
+    std::vector<Json::Value> raws;
+    int32_t x{};
+    int32_t* ptr{};
+    Json::Value const* rawPtr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["raw"]    % self.raw;
+        visitor["raws"]   % self.raws;
+        visitor["x"]      % self.x;
+        visitor["ptr"]    % self.ptr;
+        visitor["rawPtr"] % self.rawPtr;
+    }
+};
+}
+
+TEST_CASE("test json roundtrip of raw pointers next to Json::Value members", "[json][raw][pointer][serialize][deserialize]") {
+    auto data = PtrWithJsonValue{};
+    data.raw["a"] = 1;
+    data.raws = {Json::Value{2}, Json::Value{"three"}};
+    data.x = 4;
+    data.ptr = &data.x;
+    data.rawPtr = &data.raws[1];
+
+    auto res = fon::json::deserialize<PtrWithJsonValue>(fon::json::serialize(data));
+    CHECK(res.raw == data.raw);
+    CHECK(res.ptr == &res.x);
+    CHECK(res.rawPtr == &res.raws[1]);
+}

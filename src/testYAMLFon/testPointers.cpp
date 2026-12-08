@@ -368,3 +368,28 @@ TEST_CASE("test yaml deserialization of null pointers with non-null default", "[
     CHECK(fon::yaml::deserialize<PtrWithDefault>(node).ptr == nullptr);
     CHECK(fon::yaml::deserialize<PtrWithDefault>(YAML::Load("{}"), fon::keys::lenient).ptr == &defaultTarget);
 }
+
+namespace {
+struct PtrWithYamlNode {
+    YAML::Node raw;
+    int32_t x{};
+    int32_t* ptr{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["raw"] % self.raw;
+        visitor["x"]   % self.x;
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of raw pointers next to YAML::Node members", "[yaml][raw][pointer][serialize][deserialize]") {
+    auto data = PtrWithYamlNode{};
+    data.raw["a"] = 1;
+    data.x = 4;
+    data.ptr = &data.x;
+
+    auto res = fon::yaml::deserialize<PtrWithYamlNode>(fon::yaml::serialize(data));
+    CHECK(res.raw["a"].as<int32_t>() == 1);
+    CHECK(res.ptr == &res.x);
+}

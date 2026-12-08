@@ -20,6 +20,9 @@
 #include <vector>
 #include <yaml-cpp/yaml.h>
 
+template <>
+inline constexpr bool fon::detail::is_opaque_v<YAML::Node> = true;
+
 namespace fon::yaml {
 
 namespace details {
