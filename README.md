@@ -45,6 +45,10 @@ CPMAddPackage("gh:SGSSGene/flattensObjectsNeatly@1.1.2")
 target_link_libraries(myapp PRIVATE fon::fon)
 ```
 
+This README describes the current `main` branch. Some of the behavior below (e.g. strict keys
+by default, the type and `null` checks, loading in place) is newer than the latest release,
+v1.1.2.
+
 It depends on [boost-ext/reflect](https://github.com/boost-ext/reflect), jsoncpp and yaml-cpp,
 which are fetched automatically. Tests and the example are built when fon is the top-level
 project (`FON_BUILD_TEST`, `FON_BUILD_DEMO`).
@@ -140,9 +144,11 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
     `fon::keys::lenient` to keep the default value for missing keys and ignore unknown
     ones, e.g. to read data written by an older or newer version of a struct:
     `fon::json::deserialize<Config>(json, fon::keys::lenient)`.
-  - Values must have the matching type: `2.7` does not load into an integer, `12` not into
-    a string, and in strict mode `null` loads into neither (it still means "no value" for
-    `std::optional`, containers and pointers). Integers are range-checked. 128-bit integers are stored as decimal strings.
+  - Values must have the matching type: in JSON, `2.7` does not load into an integer and `12`
+    not into a string. YAML scalars are untyped, so there `12` is a valid string, but `2.7` is
+    still not an integer. `null` loads neither into a number nor into a string (JSON: in strict
+    mode only); it still means "no value" for `std::optional`, containers and pointers.
+  - Integers are range-checked. 128-bit integers are stored as decimal strings.
   - In JSON, NaN and infinities are stored as the strings `"NaN"`, `"Infinity"` and
     `"-Infinity"`, since JSON numbers cannot represent them.
 - **Binary:**
@@ -160,7 +166,7 @@ Loading errors throw exceptions derived from `std::runtime_error` and name the f
 location, for example:
 
 ```
-error reading json at "/pts/0/x": Value is not convertible to Int64.
+error reading json at "/pts/0/x": expected an integer (offset 36)
 ```
 
 ## License
