@@ -196,7 +196,16 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
     bool forwardedZeroSizeElements{false};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         bool const zeroSizeElements = std::exchange(forwardedZeroSizeElements, false);
-        if constexpr (std::is_arithmetic_v<ValueT>) {
+        if constexpr (std::is_same_v<ValueT, bool>) {
+            // copying any other byte into a bool would be undefined behavior
+            static_assert(sizeof(bool) == 1, "fon: bool is expected to be one byte");
+            uint8_t byte{};
+            readValue(byte);
+            if (byte > 1) {
+                throw std::runtime_error("error deserializing (invalid bool)");
+            }
+            obj = (byte == 1);
+        } else if constexpr (std::is_arithmetic_v<ValueT>) {
             readValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
             auto len = readSize();

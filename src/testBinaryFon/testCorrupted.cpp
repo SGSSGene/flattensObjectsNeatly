@@ -92,3 +92,16 @@ TEST_CASE("test binary deserialization with trailing bytes throws", "[binary][co
     auto list = fon::binary::serialize(std::vector<int32_t>{1, 2, 3});
     CHECK_THROWS_AS(fon::binary::deserialize<int32_t>(list), std::runtime_error);
 }
+
+TEST_CASE("test binary deserialization of invalid bool values throws", "[binary][corrupted][bool][deserialize]") {
+    auto buffer = fon::binary::serialize(true);
+    REQUIRE(buffer == std::vector<std::byte>{std::byte{0x01}});
+    CHECK(fon::binary::deserialize<bool>(std::vector<std::byte>{std::byte{0x00}}) == false);
+    CHECK(fon::binary::deserialize<bool>(std::vector<std::byte>{std::byte{0x01}}) == true);
+    CHECK_THROWS_AS(fon::binary::deserialize<bool>(std::vector<std::byte>{std::byte{0x02}}), std::runtime_error);
+    CHECK_THROWS_AS(fon::binary::deserialize<bool>(std::vector<std::byte>{std::byte{0x42}}), std::runtime_error);
+
+    auto bools = fon::binary::serialize(std::vector<bool>{true, false, true});
+    bools.back() = std::byte{0xff};
+    CHECK_THROWS_AS(fon::binary::deserialize<std::vector<bool>>(bools), std::runtime_error);
+}
