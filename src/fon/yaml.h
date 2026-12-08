@@ -111,8 +111,11 @@ auto serialize(T const& _input) -> YAML::Node {
 
 
 struct yaml_error : std::runtime_error {
+    // node positions are only known if the node was parsed from text
     yaml_error(std::string s, YAML::Node const& node)
-        : runtime_error(s + " in line " + std::to_string(node.Mark().line) + ":" + std::to_string(node.Mark().column) + " (" + std::to_string(node.Mark().pos) + ")")
+        : runtime_error(node.Mark().is_null()
+                        ? s
+                        : s + " in line " + std::to_string(node.Mark().line) + ":" + std::to_string(node.Mark().column) + " (" + std::to_string(node.Mark().pos) + ")")
     {}
 };
 

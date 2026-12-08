@@ -47,3 +47,15 @@ TEST_CASE("test yaml deserialization of YAML::Node inside tuples", "[yaml][deser
 
 
 }
+
+TEST_CASE("test yaml error locations", "[yaml][deserialize][error]") {
+    // parsed nodes report their position
+    CHECK_THROWS_WITH(fon::yaml::deserialize<int32_t>(YAML::Load("abc")),
+                      Catch::Matchers::ContainsSubstring(" in line 0:0"));
+
+    // nodes built in code have no position
+    auto node = YAML::Node{};
+    node = "abc";
+    CHECK_THROWS_WITH(fon::yaml::deserialize<int32_t>(node),
+                      !Catch::Matchers::ContainsSubstring(" in line"));
+}
