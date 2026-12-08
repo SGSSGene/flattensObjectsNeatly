@@ -201,13 +201,27 @@ auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
         auto const& top = *nodeStack.back();
 
         if (top.isNull()) {
-            // an explicit null (not a missing key, which yields nullSingleton) is a null pointer
+            // an explicit null, not a missing key (which yields nullSingleton)
+            bool const isExplicit = &top != &Json::Value::nullSingleton();
+            bool skip = true;
             if constexpr (std::is_pointer_v<ValueT>) {
-                if (&top != &Json::Value::nullSingleton()) {
+                if (isExplicit) {
                     obj = nullptr;
                 }
+            } else if constexpr (std::is_same_v<ValueT, Json::Value>) {
+                if (isExplicit) {
+                    obj = top;
+                }
+            } else if constexpr (fon::has_struct_adapter_v<ValueT>
+                                 and !fon::has_list_adapter_v<ValueT>
+                                 and !fon::has_map_adapter_v<ValueT>) {
+                // strict: a null struct is checked for its keys below (proxies forward to
+                // the next visit, e.g. std::optional, which still accepts null)
+                skip = !(isExplicit and keyMode == fon::keys::strict);
             }
-            return;
+            if (skip) {
+                return;
+            }
         }
 
         try {

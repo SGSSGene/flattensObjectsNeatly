@@ -142,3 +142,36 @@ TEST_CASE("test json deserialization with strict keys", "[json][struct][strict][
         CHECK_THROWS(fon::json::deserialize<StrictOuter>(json)); // strict is the default
     }
 }
+
+namespace {
+struct NullInner {
+    int32_t a{7};
+};
+struct NullOuter {
+    NullInner inner;
+    std::optional<int32_t> opt;
+    Json::Value raw{"default"};
+};
+}
+
+TEST_CASE("test json deserialization of null struct members", "[json][struct][strict][null][deserialize]") {
+    auto json = Json::Value{Json::objectValue};
+    json["inner"] = Json::Value{};
+    json["opt"]   = Json::Value{};
+    json["raw"]   = Json::Value{};
+
+    // strict: a null struct is missing its keys
+    CHECK_THROWS_WITH(fon::json::deserialize<NullOuter>(json),
+                      Catch::Matchers::ContainsSubstring("/inner") && Catch::Matchers::ContainsSubstring("missing key \"a\""));
+
+    // lenient: null keeps the default
+    auto res = fon::json::deserialize<NullOuter>(json, fon::keys::lenient);
+    CHECK(res.inner.a == 7);
+
+    // null for an optional and a Json::Value is fine in strict mode
+    json["inner"]["a"] = 1;
+    res = fon::json::deserialize<NullOuter>(json);
+    CHECK(res.inner.a == 1);
+    CHECK(!res.opt);
+    CHECK(res.raw.isNull()); // an explicit null is loaded, not the default
+}
