@@ -134,6 +134,10 @@ object being saved:
   fon::json::deserialize(j, s2);   // pointers may also point to members of s2 itself
   ```
 
+  If loading in place throws, `out` is left partially loaded: some members have new values,
+  others old ones, and raw pointers in it may hold invalid values. It can be destroyed or
+  assigned, but should not be used otherwise.
+
   Small trivially copyable types are always copied (returned in registers), for them
   `deserialize<T>(input)` throws `std::runtime_error` if such a pointer is loaded.
 

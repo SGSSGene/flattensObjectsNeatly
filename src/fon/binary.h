@@ -279,6 +279,7 @@ auto load(std::span<std::byte const> buffer, T& res) -> bool {
 }
 
 // loads into an existing object, raw pointers may point to out and its members
+// if it throws, out is partially loaded and its raw pointers may be invalid: assign it before use
 template <typename T>
 void deserialize(std::span<std::byte const> buffer, T& out) {
     load(buffer, out);

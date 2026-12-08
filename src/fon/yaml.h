@@ -284,6 +284,7 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
 }
 
 // loads into an existing object, raw pointers may point to out and its members
+// if it throws, out is partially loaded and its raw pointers may be invalid: assign it before use
 template <typename T>
 void deserialize(YAML::Node root, T& out, fon::keys keyMode = fon::keys::strict) {
     load(std::move(root), out, keyMode);
