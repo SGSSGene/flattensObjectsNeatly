@@ -139,7 +139,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
     ones, e.g. to read data written by an older or newer version of a struct:
     `fon::json::deserialize<Config>(json, fon::keys::lenient)`.
   - Values must have the matching type: `2.7` does not load into an integer, `12` not into
-    a string. Integers are range-checked. 128-bit integers are stored as decimal strings.
+    a string, and in strict mode `null` loads into neither (it still means "no value" for
+    `std::optional`, containers and pointers). Integers are range-checked. 128-bit integers are stored as decimal strings.
   - In JSON, NaN and infinities are stored as the strings `"NaN"`, `"Infinity"` and
     `"-Infinity"`, since JSON numbers cannot represent them.
 - **Binary:**

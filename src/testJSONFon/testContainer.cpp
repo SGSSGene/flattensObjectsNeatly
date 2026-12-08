@@ -562,9 +562,12 @@ TEST_CASE("test json deserialization of std::map with duplicate keys", "[json][s
 TEST_CASE("test json deserialization of std::map with null values", "[json][std][map][deserialize]") {
     auto node = Json::Value{Json::objectValue};
     node["1"] = Json::Value{};
-    auto res = fon::json::deserialize<std::map<int32_t, int32_t>>(node);
+    // lenient: null skips the value, which stays value-initialized
+    auto res = fon::json::deserialize<std::map<int32_t, int32_t>>(node, fon::keys::lenient);
     REQUIRE(res.size() == 1);
     CHECK(res.at(1) == 0);
+    // strict: null is not an integer
+    CHECK_THROWS_WITH((fon::json::deserialize<std::map<int32_t, int32_t>>(node)), Catch::Matchers::ContainsSubstring("expected an integer"));
 }
 
 TEST_CASE("test json roundtrip of non-ascii std::filesystem::path", "[json][std][filesystem][path][serialize][deserialize]") {

@@ -217,6 +217,9 @@ auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
                 // strict: a null struct is checked for its keys below (proxies forward to
                 // the next visit, e.g. std::optional, which still accepts null)
                 skip = !(isExplicit and keyMode == fon::keys::strict);
+            } else if constexpr (std::is_arithmetic_v<ValueT> or std::is_same_v<ValueT, std::string>) {
+                // strict: null is not a value of a scalar, the type check below reports it
+                skip = !(isExplicit and keyMode == fon::keys::strict);
             }
             if (skip) {
                 return;

@@ -175,3 +175,32 @@ TEST_CASE("test json deserialization of null struct members", "[json][struct][st
     CHECK(!res.opt);
     CHECK(res.raw.isNull()); // an explicit null is loaded, not the default
 }
+
+namespace {
+struct NullScalars {
+    int32_t x{5};
+    std::string s{"d"};
+    double d{1.5};
+    bool b{true};
+};
+}
+
+TEST_CASE("test json deserialization of null scalar members", "[json][struct][strict][null][deserialize]") {
+    using Catch::Matchers::ContainsSubstring;
+    auto json = fon::json::serialize(NullScalars{});
+    for (auto const& [name, expected] : {std::pair{"x", "expected an integer"}, {"s", "expected a string"},
+                                         {"d", "expected a number"}, {"b", "expected a boolean"}}) {
+        INFO(name);
+        auto withNull = json;
+        withNull[name] = Json::Value{};
+        // strict: null is rejected
+        CHECK_THROWS_WITH(fon::json::deserialize<NullScalars>(withNull),
+                          ContainsSubstring(std::string{"/"} + name) && ContainsSubstring(expected));
+        // lenient: null keeps the default
+        auto res = fon::json::deserialize<NullScalars>(withNull, fon::keys::lenient);
+        CHECK(res.x == 5);
+        CHECK(res.s == "d");
+        CHECK(res.d == 1.5);
+        CHECK(res.b);
+    }
+}
