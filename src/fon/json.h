@@ -7,6 +7,7 @@
 #include "traits.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -176,7 +177,7 @@ struct StackGuard final {
 };
 
 template <typename T>
-auto deserialize(Json::Value root) -> T {
+auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::lenient) -> T {
 
     auto res = getEmpty<T>();
     std::vector<Json::Value const*> nodeStack{&root};
@@ -277,13 +278,30 @@ auto deserialize(Json::Value root) -> T {
                 });
             } else if constexpr (fon::has_struct_adapter_v<ValueT>) {
                 auto adapter = fon::struct_adapter{obj};
+                auto knownKeys = std::vector<std::string>{};
+                bool forwarded{false}; // proxies forwarding to another representation (e.g. std::map) have no keys of their own
                 adapter.visit([&](auto& key, auto& value) {
-                    auto g = StackGuard{nodeStack, top[to_json_key(key)]};
-                    auto p = fon::detail::PathGuard{path, to_json_key(key)};
+                    auto name = to_json_key(key);
+                    if (keyMode == fon::keys::strict) {
+                        if (!top.isObject() or !top.isMember(name)) {
+                            throw std::runtime_error("missing key \"" + name + "\"");
+                        }
+                        knownKeys.push_back(name);
+                    }
+                    auto g = StackGuard{nodeStack, top[name]};
+                    auto p = fon::detail::PathGuard{path, name};
                     visitor % value;
                 }, [&](auto& value) {
+                    forwarded = true;
                     visitor % value;
                 });
+                if (keyMode == fon::keys::strict and !forwarded and top.isObject()) {
+                    for (auto const& name : top.getMemberNames()) {
+                        if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
+                            throw std::runtime_error("unknown key \"" + name + "\"");
+                        }
+                    }
+                }
             } else if constexpr (std::is_pointer_v<ValueT>) {
                 std::string key = top.as<std::string>();
                 pointerFixups.add(obj, std::move(key));

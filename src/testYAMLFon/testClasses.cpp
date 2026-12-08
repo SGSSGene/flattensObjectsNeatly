@@ -146,3 +146,31 @@ TEST_CASE("test yaml deserialization errors report the path", "[yaml][error][des
     auto node2 = YAML::Load("list: []\nmap:\n  k: abc\n");
     CHECK_THROWS_WITH(fon::yaml::deserialize<ErrorPath>(node2), ContainsSubstring("\"/map/k\"") && ContainsSubstring("line 2"));
 }
+
+namespace {
+struct StrictInner {
+    int32_t a{};
+    std::map<std::string, int32_t> m;
+};
+struct StrictOuter {
+    int32_t x{};
+    StrictInner inner;
+    std::optional<int32_t> opt;
+};
+}
+
+TEST_CASE("test yaml deserialization with strict keys", "[yaml][struct][strict][deserialize]") {
+    auto data = StrictOuter{1, StrictInner{2, {{"k", 3}}}, std::nullopt};
+    auto res = fon::yaml::deserialize<StrictOuter>(fon::yaml::serialize(data), fon::keys::strict);
+    CHECK(res.inner.m == data.inner.m);
+
+    auto missing = YAML::Load("{x: 1, inner: {m: {k: 3}}, opt: ~}");
+    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(missing));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<StrictOuter>(missing, fon::keys::strict),
+                      Catch::Matchers::ContainsSubstring("/inner") && Catch::Matchers::ContainsSubstring("missing key \"a\""));
+
+    auto unknown = YAML::Load("{x: 1, inner: {a: 2, b: 5, m: {k: 3}}, opt: ~}");
+    CHECK_NOTHROW(fon::yaml::deserialize<StrictOuter>(unknown));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<StrictOuter>(unknown, fon::keys::strict),
+                      Catch::Matchers::ContainsSubstring("unknown key \"b\""));
+}

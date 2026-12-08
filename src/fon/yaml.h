@@ -7,6 +7,7 @@
 #include "traits.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -130,7 +131,7 @@ struct StackGuard final {
 };
 
 template <typename T>
-auto deserialize(YAML::Node root) -> T {
+auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::lenient) -> T {
 
     auto res = getEmpty<T>();
     std::vector<YAML::Node> nodeStack{root};
@@ -207,6 +208,8 @@ auto deserialize(YAML::Node root) -> T {
                 });
             } else if constexpr (fon::has_struct_adapter_v<ValueT>) {
                 auto adapter = fon::struct_adapter{obj};
+                auto knownKeys = std::vector<std::string>{};
+                bool forwarded{false}; // proxies forwarding to another representation (e.g. std::map) have no keys of their own
                 adapter.visit([&](auto& key, auto& value) {
                     //!TODO
                     //!WORKAROUND for bug: https://github.com/jbeder/yaml-cpp/issues/979
@@ -215,12 +218,27 @@ auto deserialize(YAML::Node root) -> T {
                         emit << serialize(key);
                         return std::string{emit.c_str()};
                     }();
+                    if (keyMode == fon::keys::strict) {
+                        if (!top.IsMap() or !top[fakeKey].IsDefined()) {
+                            throw std::runtime_error("missing key \"" + fakeKey + "\"");
+                        }
+                        knownKeys.push_back(fakeKey);
+                    }
                     auto g = StackGuard{nodeStack, top[fakeKey]};
                     auto p = fon::detail::PathGuard{path, fakeKey};
                     visitor % value;
                 }, [&](auto& value) {
+                    forwarded = true;
                     visitor % value;
                 });
+                if (keyMode == fon::keys::strict and !forwarded and top.IsMap()) {
+                    for (auto const& entry : top) {
+                        auto name = entry.first.Scalar();
+                        if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
+                            throw std::runtime_error("unknown key \"" + name + "\"");
+                        }
+                    }
+                }
             } else if constexpr (std::is_pointer_v<ValueT>) {
                 std::string key = top.as<std::string>();
                 pointerFixups.add(obj, std::move(key));

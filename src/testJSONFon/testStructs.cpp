@@ -107,3 +107,37 @@ TEST_CASE("test json deserialization errors report the path", "[json][error][des
     auto node2 = parseJson(R"({"list": [], "map": {"k": "abc"}})");
     CHECK_THROWS_WITH(fon::json::deserialize<ErrorPath>(node2), ContainsSubstring("\"/map/k\""));
 }
+
+namespace {
+struct StrictInner {
+    int32_t a{};
+    std::map<std::string, int32_t> m;
+};
+struct StrictOuter {
+    int32_t x{};
+    StrictInner inner;
+    std::optional<int32_t> opt;
+};
+}
+
+TEST_CASE("test json deserialization with strict keys", "[json][struct][strict][deserialize]") {
+    auto data = StrictOuter{1, StrictInner{2, {{"k", 3}}}, std::nullopt};
+    auto json = fon::json::serialize(data);
+
+    SECTION("complete input loads") {
+        auto res = fon::json::deserialize<StrictOuter>(json, fon::keys::strict);
+        CHECK(res.inner.m == data.inner.m);
+    }
+    SECTION("missing key throws") {
+        json["inner"].removeMember("a");
+        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json));
+        CHECK_THROWS_WITH(fon::json::deserialize<StrictOuter>(json, fon::keys::strict),
+                          Catch::Matchers::ContainsSubstring("/inner") && Catch::Matchers::ContainsSubstring("missing key \"a\""));
+    }
+    SECTION("unknown key throws") {
+        json["inner"]["b"] = 5;
+        CHECK_NOTHROW(fon::json::deserialize<StrictOuter>(json));
+        CHECK_THROWS_WITH(fon::json::deserialize<StrictOuter>(json, fon::keys::strict),
+                          Catch::Matchers::ContainsSubstring("unknown key \"b\""));
+    }
+}
