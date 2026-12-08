@@ -91,7 +91,9 @@ struct fon::proxy<Celsius> {
 ```
 
 Containers are described with `fon::List{init, each}` and `fon::Map{init, each}`. See
-`src/fon/std/*.h` for examples. Enums are stored as their underlying integer.
+`src/fon/std/*.h` for examples. Enums are stored as their underlying integer; they need a fixed
+underlying type (`enum class E`, or `enum E : int`), since loading any other value into an
+enum without one is undefined behavior.
 
 ### Construction while loading
 

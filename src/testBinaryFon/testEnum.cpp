@@ -68,3 +68,18 @@ TEST_CASE("test binary deserialization of enum", "[binary][enum][deserialize]") 
         REQUIRE(data == MyEnum::E3);
     }
 }
+
+namespace {
+enum UnscopedFixed : int16_t { UF0, UF1 };
+enum UnscopedPlain { UP0, UP1 };
+enum class ScopedDefault { S0, S1 };
+}
+
+TEST_CASE("test enums need a fixed underlying type", "[binary][enum]") {
+    STATIC_REQUIRE(fon::has_fixed_underlying_type_v<UnscopedFixed>);
+    STATIC_REQUIRE(fon::has_fixed_underlying_type_v<ScopedDefault>);
+    STATIC_REQUIRE(!fon::has_fixed_underlying_type_v<UnscopedPlain>); // rejected by a static_assert
+    STATIC_REQUIRE(!fon::has_fixed_underlying_type_v<int>);
+
+    CHECK(fon::binary::deserialize<UnscopedFixed>(fon::binary::serialize(UF1)) == UF1);
+}
