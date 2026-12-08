@@ -204,3 +204,15 @@ TEST_CASE("test json deserialization of null scalar members", "[json][struct][st
         CHECK(res.b);
     }
 }
+
+namespace {
+struct NoKeys {};
+}
+
+TEST_CASE("test json deserialization of structs without keys", "[json][struct][strict][deserialize]") {
+    CHECK_NOTHROW(fon::json::deserialize<NoKeys>(fon::json::serialize(NoKeys{})));
+    CHECK_NOTHROW(fon::json::deserialize<std::tuple<>>(Json::Value{}));
+    CHECK_THROWS_WITH(fon::json::deserialize<NoKeys>(Json::Value{5}), Catch::Matchers::ContainsSubstring("expected an object"));
+    CHECK_THROWS_WITH(fon::json::deserialize<std::tuple<>>(Json::Value{"abc"}), Catch::Matchers::ContainsSubstring("expected an object"));
+    CHECK_NOTHROW(fon::json::deserialize<NoKeys>(Json::Value{5}, fon::keys::lenient));
+}

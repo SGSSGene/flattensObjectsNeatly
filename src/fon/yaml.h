@@ -251,8 +251,13 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
                                 throw std::runtime_error("unknown key \"" + name + "\"");
                             }
                         }
-                    } else if (top.IsSequence() and top.size() > knownKeys.size()) {
-                        throw std::runtime_error("unknown key \"" + std::to_string(knownKeys.size()) + "\"");
+                    } else if (top.IsSequence()) {
+                        if (top.size() > knownKeys.size()) {
+                            throw std::runtime_error("unknown key \"" + std::to_string(knownKeys.size()) + "\"");
+                        }
+                    } else if (!top.IsNull()) {
+                        // structs with keys already reported a missing key, this is one without keys (saved as null)
+                        throw std::runtime_error("expected a map");
                     }
                 }
             } else if constexpr (std::is_pointer_v<ValueT>) {

@@ -175,3 +175,16 @@ TEST_CASE("test yaml deserialization with strict keys", "[yaml][struct][strict][
                       Catch::Matchers::ContainsSubstring("unknown key \"b\""));
     CHECK_THROWS(fon::yaml::deserialize<StrictOuter>(unknown)); // strict is the default
 }
+
+namespace {
+struct NoKeys {};
+}
+
+TEST_CASE("test yaml deserialization of structs without keys", "[yaml][struct][strict][deserialize]") {
+    CHECK_NOTHROW(fon::yaml::deserialize<NoKeys>(fon::yaml::serialize(NoKeys{})));
+    CHECK_NOTHROW(fon::yaml::deserialize<std::tuple<>>(YAML::Load("~")));
+    CHECK_NOTHROW(fon::yaml::deserialize<NoKeys>(YAML::Load("{}")));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<NoKeys>(YAML::Load("5")), Catch::Matchers::ContainsSubstring("expected a map"));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<std::tuple<>>(YAML::Load("abc")), Catch::Matchers::ContainsSubstring("expected a map"));
+    CHECK_NOTHROW(fon::yaml::deserialize<NoKeys>(YAML::Load("5"), fon::keys::lenient));
+}

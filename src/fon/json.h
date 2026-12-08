@@ -354,11 +354,16 @@ auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
                     forwarded = true;
                     visitor % value;
                 });
-                if (keyMode == fon::keys::strict and !forwarded and top.isObject()) {
-                    for (auto const& name : top.getMemberNames()) {
-                        if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
-                            throw std::runtime_error("unknown key \"" + name + "\"");
+                if (keyMode == fon::keys::strict and !forwarded) {
+                    if (top.isObject()) {
+                        for (auto const& name : top.getMemberNames()) {
+                            if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
+                                throw std::runtime_error("unknown key \"" + name + "\"");
+                            }
                         }
+                    } else if (!top.isNull()) {
+                        // structs with keys already reported a missing key, this is one without keys
+                        throw std::runtime_error("expected an object");
                     }
                 }
             } else if constexpr (std::is_pointer_v<ValueT>) {
