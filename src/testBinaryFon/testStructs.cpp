@@ -162,3 +162,33 @@ TEST_CASE("test fon::visit accepts move-only callbacks", "[visit]") {
     }, data);
     CHECK(result == 10);
 }
+
+namespace {
+struct WithStringView {
+    std::string_view view;
+    char const* cstr{""};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["view"] % self.view;
+        visitor["cstr"] % self.cstr;
+    }
+};
+}
+
+TEST_CASE("test binary serialization of empty std::string_view and char const*", "[binary][struct][string_view][serialize]") {
+    auto buffer = fon::binary::serialize(WithStringView{});
+
+    auto expected = std::vector<std::byte>{
+        std::byte{0x04}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // "view".size()
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{'v'},  std::byte{'i'},  std::byte{'e'},  std::byte{'w'},
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // view.size()
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{0x04}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // "cstr".size()
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+        std::byte{'c'},  std::byte{'s'},  std::byte{'t'},  std::byte{'r'},
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, // cstr size
+        std::byte{0x00}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+    };
+    CHECK(buffer == expected);
+}

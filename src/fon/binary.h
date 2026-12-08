@@ -63,7 +63,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
         };
         auto addContigous = [&](auto const& begin, size_t len) {
             buffer.resize(buffer.size() + len);
-            std::memcpy(&buffer[buffer.size() - len], begin, len);
+            std::memcpy(buffer.data() + buffer.size() - len, begin, len); // len may be 0
         };
 
         // Interpret all ints and floats
@@ -76,7 +76,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
                             or std::is_same_v<ValueT, char const*>) {
             auto s = std::string_view{obj};
             addSize(s.size());
-            addContigous(&s[0], s.size());
+            addContigous(s.data(), s.size());
         } else if constexpr (fon::has_list_adapter_v<ValueT>) {
             auto adapter = fon::list_adapter{obj};
             addSize(adapter.size());
@@ -157,13 +157,13 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
     auto readContigous = [&](auto begin, size_t len) {
         requireBytes(len);
 
-        std::memcpy(begin, &buffer[index], len);
+        std::memcpy(begin, buffer.data() + index, len); // len may be 0
         index += len;
     };
     auto cmpContigous = [&](auto begin, size_t len) {
         requireBytes(len);
 
-        auto res = std::memcmp(begin, &buffer[index], len);
+        auto res = std::memcmp(begin, buffer.data() + index, len);
         index += len;
         return res;
     };
