@@ -192,3 +192,14 @@ TEST_CASE("test binary serialization of empty std::string_view and char const*",
     };
     CHECK(buffer == expected);
 }
+
+TEST_CASE("test binary deserialization from a std::span", "[binary][struct][deserialize]") {
+    auto buffer = fon::binary::serialize(std::vector<int32_t>{1, 2, 3});
+
+    // e.g. a buffer embedded in a larger block of memory
+    auto block = std::vector<std::byte>(4, std::byte{0xff});
+    block.insert(block.end(), buffer.begin(), buffer.end());
+    auto view = std::span<std::byte const>{block}.subspan(4);
+
+    CHECK(fon::binary::deserialize<std::vector<int32_t>>(view) == std::vector<int32_t>{1, 2, 3});
+}

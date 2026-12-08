@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -120,7 +121,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
 }
 
 template <typename T>
-auto deserialize(std::vector<std::byte> buffer) -> T {
+auto deserialize(std::span<std::byte const> buffer) -> T {
 
     size_t index{};
 
