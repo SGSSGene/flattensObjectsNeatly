@@ -144,10 +144,13 @@ void filter(CB cb, T const& t) {
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
 
         using PlainTarget = std::remove_const_t<Target>;
-        if constexpr (std::is_same_v<ValueT, PlainTarget>
-                      || std::is_base_of_v<PlainTarget, ValueT>) {
+        constexpr bool isTarget = std::is_same_v<ValueT, PlainTarget>
+                                  || std::is_base_of_v<PlainTarget, ValueT>;
+        if constexpr (isTarget) {
             cb(keys, static_cast<Target const&>(obj));
-        } else if constexpr (std::is_arithmetic_v<ValueT>
+        }
+        // continue into the object, it might contain further targets (e.g. recursive types)
+        if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, std::remove_const_t<ValueT>>) {
             // leaf
         } else if constexpr (detail::is_keyed_unordered_set_v<ValueT>) {
@@ -184,8 +187,8 @@ void filter(CB cb, T const& t) {
             }, [&](auto& value) {
                 visitor % value;
             });
-        } else if constexpr (std::is_pointer_v<ValueT>) {
-            // leaf
+        } else if constexpr (std::is_pointer_v<ValueT> or isTarget) {
+            // leaf (targets without reflect, e.g. Json::Value, are not entered)
         } else {
             []<bool flag = false>() {
                 static_assert(fon::has_reflect_v<ValueT>, "fon: reflect or proxy missing (filter)");

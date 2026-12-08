@@ -470,3 +470,37 @@ TEST_CASE("test binary rejects raw pointers into std::unordered_set without stab
     auto res = fon::binary::deserialize<PtrIntoUnorderedStructSet>(fon::binary::serialize(data));
     CHECK(res.points == data.points);
 }
+
+namespace {
+struct TreeNode {
+    int32_t value{};
+    std::vector<TreeNode> children;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["value"]    % self.value;
+        visitor["children"] % self.children;
+    }
+};
+struct Tree {
+    TreeNode root;
+    std::vector<TreeNode const*> selected;
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["root"]     % self.root;
+        visitor["selected"] % self.selected;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of raw pointers into recursive types", "[binary][struct][raw][pointer][serialize][deserialize]") {
+    auto data = Tree{};
+    data.root = TreeNode{1, {TreeNode{2, {}}, TreeNode{3, {TreeNode{4, {}}}}}};
+    data.selected = {&data.root, &data.root.children[1], &data.root.children[1].children[0], &data.root.children[0]};
+
+    auto res = fon::binary::deserialize<Tree>(fon::binary::serialize(data));
+    REQUIRE(res.selected.size() == 4);
+    CHECK(res.selected[0] == &res.root);
+    CHECK(res.selected[1] == &res.root.children[1]);
+    CHECK(res.selected[2] == &res.root.children[1].children[0]);
+    CHECK(res.selected[3] == &res.root.children[0]);
+}
