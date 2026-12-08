@@ -46,6 +46,12 @@ auto serialize(T const& _input) -> YAML::Node {
         if constexpr (std::is_same_v<ValueT, int8_t>
                     or std::is_same_v<ValueT, uint8_t>) {
             top = static_cast<int16_t>(obj);
+        } else if constexpr (std::is_same_v<ValueT, wchar_t>
+                             or std::is_same_v<ValueT, char8_t>
+                             or std::is_same_v<ValueT, char16_t>
+                             or std::is_same_v<ValueT, char32_t>) {
+            // yaml-cpp has no conversion for these, store them as integers (like json)
+            top = static_cast<int64_t>(obj);
 #ifdef __SIZEOF_INT128__
         } else if constexpr (std::is_same_v<ValueT, __int128_t>
                              or std::is_same_v<ValueT, __uint128_t>) {
@@ -154,12 +160,16 @@ auto deserialize(YAML::Node root) -> T {
                               or std::is_same_v<ValueT, int16_t>
                               or std::is_same_v<ValueT, uint16_t>
                               or std::is_same_v<ValueT, int32_t>
-                              or std::is_same_v<ValueT, uint32_t>) {
+                              or std::is_same_v<ValueT, uint32_t>
+                              or std::is_same_v<ValueT, wchar_t>
+                              or std::is_same_v<ValueT, char8_t>
+                              or std::is_same_v<ValueT, char16_t>
+                              or std::is_same_v<ValueT, char32_t>) {
                     auto v = top.template as<int64_t>();
                     if (v < std::numeric_limits<ValueT>::min() or v > std::numeric_limits<ValueT>::max()) {
                         throw std::runtime_error("value out of range");
                     }
-                    obj = v;
+                    obj = static_cast<ValueT>(v);
 #ifdef __SIZEOF_INT128__
                 } else if constexpr (std::is_same_v<ValueT, __int128_t>
                                      or std::is_same_v<ValueT, __uint128_t>) {

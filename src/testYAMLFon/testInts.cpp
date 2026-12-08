@@ -464,3 +464,25 @@ TEST_CASE("test yaml roundtrip of 128bit integers", "[yaml][int128][serialize][d
     CHECK_THROWS(fon::yaml::deserialize<__int128_t>(YAML::Load("abc")));
 }
 #endif
+
+TEST_CASE("test yaml roundtrip of wide character types", "[yaml][int][char][serialize][deserialize]") {
+    auto roundtrip = [](auto v) {
+        using T = decltype(v);
+        return fon::yaml::deserialize<T>(fon::yaml::serialize(v));
+    };
+    auto checkLimits = [&](auto v) {
+        using T = decltype(v);
+        CHECK(roundtrip(v) == v);
+        CHECK(roundtrip(std::numeric_limits<T>::min()) == std::numeric_limits<T>::min());
+        CHECK(roundtrip(std::numeric_limits<T>::max()) == std::numeric_limits<T>::max());
+    };
+    checkLimits(wchar_t{L'x'});
+    checkLimits(char8_t{u8'a'});
+    checkLimits(char16_t{u'ü'});
+    checkLimits(char32_t{U'\U0001F600'});
+
+    // stored as integers, like in json
+    CHECK(YAML::Dump(fon::yaml::serialize(char32_t{U'\U0001F600'})) == "128512");
+    CHECK_THROWS(fon::yaml::deserialize<char16_t>(YAML::Load("-1")));
+    CHECK_THROWS(fon::yaml::deserialize<char8_t>(YAML::Load("256")));
+}
