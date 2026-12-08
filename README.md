@@ -1,0 +1,149 @@
+<!--
+SPDX-FileCopyrightText: 2026 Simon Gene Gottlieb
+SPDX-License-Identifier: CC0-1.0
+-->
+# fon — flattens objects neatly
+
+A header-only C++20 library that serializes C++ objects to **binary**, **JSON** (jsoncpp)
+and **YAML** (yaml-cpp) and back, with a single description of each type.
+
+```cpp
+#include <fon/json.h>
+#include <fon/yaml.h>
+#include <fon/binary.h>
+#include <fon/std/all.h> // support for std containers, optional, variant, chrono, ...
+
+struct Point { int32_t x{}; int32_t y{}; };   // aggregates work without any code
+struct Shape {
+    std::string        name;
+    std::vector<Point> pts;
+    Point*             anchor{};              // raw pointers into the same object
+};
+
+auto s = Shape{"tri", {{1, 2}, {3, 4}}};
+s.anchor = &s.pts[1];
+
+Json::Value          j = fon::json::serialize(s);
+YAML::Node           y = fon::yaml::serialize(s);
+std::vector<std::byte> b = fon::binary::serialize(s);
+
+auto s2 = fon::json::deserialize<Shape>(j);   // s2.anchor == &s2.pts[1]
+```
+
+`fon::json::serialize(s)` produces:
+
+```json
+{ "name" : "tri", "pts" : [ { "x" : 1, "y" : 2 }, { "x" : 3, "y" : 4 } ], "anchor" : "/pts/1" }
+```
+
+## Using it with CMake
+
+The library target is `fon::fon`. With [CPM](https://github.com/cpm-cmake/CPM.cmake):
+
+```cmake
+CPMAddPackage("gh:SGSSGene/flattensObjectsNeatly@1.1.2")
+target_link_libraries(myapp PRIVATE fon::fon)
+```
+
+It depends on [boost-ext/reflect](https://github.com/boost-ext/reflect), jsoncpp and yaml-cpp,
+which are fetched automatically. Tests and the example are built when fon is the top-level
+project (`FON_BUILD_TEST`, `FON_BUILD_DEMO`).
+
+## Describing types
+
+fon finds out how to visit a type in this order:
+
+1. **`proxy<T>` specialization:** for types you cannot change, see below.
+2. **Static `reflect` member:** lists the members and their keys explicitly:
+
+   ```cpp
+   struct Config {
+       int32_t     port{};
+       std::string host;
+       static void reflect(auto& visitor, auto& self) {
+           visitor["port"] % self.port;
+           visitor["host"] % self.host;
+       }
+   };
+   ```
+
+   `self` is `Config&` while loading and `Config const&` while saving. One function covers
+   both directions.
+3. **Aggregates:** structs without a `reflect` member are visited member by member, using
+   the member names as keys (via boost-ext/reflect).
+
+### Proxies for foreign types
+
+A `proxy` has two `reflect` overloads. The non-const one is used for loading, the
+const one for saving. A proxy may also convert the value to another representation, as the
+`std::filesystem::path` proxy does:
+
+```cpp
+template <>
+struct fon::proxy<Celsius> {
+    static void reflect(auto& visitor, auto& self) {        // load
+        double v; visitor % v; self = Celsius{v};
+    }
+    static void reflect(auto& visitor, auto const& self) {  // save
+        double v = self.value(); visitor % v;
+    }
+};
+```
+
+Containers are described with `fon::List{init, each}` and `fon::Map{init, each}`. See
+`src/fon/std/*.h` for examples. Enums are stored as their underlying integer.
+
+### Construction while loading
+
+Loaded objects are created with a constructor taking `fon::ctor` if the type has one,
+otherwise they are value-initialized. This allows loading types that have no default
+constructor:
+
+```cpp
+struct Handle {
+    explicit Handle(fon::ctor) {}   // used by fon only
+    Handle(int fd);                 // used by everyone else
+    ...
+};
+```
+
+## Raw pointers
+
+Raw pointers are stored as the path of the object they point to (e.g. `"/pts/1"`) and
+restored to point into the loaded object. They must therefore point to something inside the
+object being saved:
+
+- `nullptr` round-trips in all formats.
+- A pointer to an object outside the saved data makes `fon::binary::serialize` throw.
+  JSON and YAML store it as null.
+
+Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
+
+## Formats and their guarantees
+
+- **JSON / YAML:**
+  - Struct members and map entries are matched by key, so their order does not matter.
+  - Keys missing from the input leave the member at its default value; unknown keys are
+    ignored. This makes adding fields backward compatible.
+  - Integers are range-checked when loaded. 128-bit integers are stored as decimal strings.
+- **Binary:**
+  - Values are stored in little-endian byte order, sizes as 64-bit integers, so buffers can
+    be exchanged between 32/64-bit and little/big-endian machines. Use fixed-width types
+    (`int32_t`, not `long`) for portable data.
+  - Struct members must appear in the same order as they were saved; there is no versioning.
+  - Truncated or corrupted input throws `std::runtime_error` and never reads out of bounds.
+
+## Errors
+
+Loading errors throw exceptions derived from `std::runtime_error` and name the failing
+location, for example:
+
+```
+error reading json at "/pts/0/x": Value is not convertible to Int64.
+```
+
+## License
+
+The library headers in `src/fon` are licensed under **AGPL-3.0-or-later**. Any program
+using fon is therefore subject to the AGPL. Tests, examples and build files are
+**CC0-1.0**. `cmake/CPM.cmake` is MIT. The license texts are in `LICENSES/`.
