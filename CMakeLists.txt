@@ -7,7 +7,7 @@ project(fon LANGUAGES CXX
 
 if (PROJECT_IS_TOP_LEVEL)
     if (CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
-        set(CMAKE_CXX_FLAGS /EHsc)
+        string(APPEND CMAKE_CXX_FLAGS " /EHsc") # also applies to dependencies, keeps user flags
     endif()
 endif()
 
