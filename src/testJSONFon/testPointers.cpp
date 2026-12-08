@@ -351,3 +351,25 @@ TEST_CASE("test json roundtrip of raw pointers into recursive types", "[json][st
     CHECK(res.selected[2] == &res.root.children[1].children[0]);
     CHECK(res.selected[3] == &res.root.children[0]);
 }
+
+namespace {
+int32_t defaultTarget{};
+struct PtrWithDefault {
+    int32_t* ptr{&defaultTarget}; // non-null default
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["ptr"] % self.ptr;
+    }
+};
+}
+
+TEST_CASE("test json deserialization of null pointers with non-null default", "[json][raw][pointer][deserialize]") {
+    auto data = PtrWithDefault{nullptr};
+    auto json = fon::json::serialize(data);
+    REQUIRE(json["ptr"].isNull());
+
+    // explicit null loads as nullptr
+    CHECK(fon::json::deserialize<PtrWithDefault>(json).ptr == nullptr);
+    // a missing key keeps the default
+    CHECK(fon::json::deserialize<PtrWithDefault>(Json::Value{Json::objectValue}).ptr == &defaultTarget);
+}

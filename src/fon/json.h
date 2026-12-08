@@ -171,6 +171,12 @@ auto deserialize(Json::Value root) -> T {
         auto const& top = *nodeStack.back();
 
         if (top.isNull()) {
+            // an explicit null (not a missing key, which yields nullSingleton) is a null pointer
+            if constexpr (std::is_pointer_v<ValueT>) {
+                if (&top != &Json::Value::nullSingleton()) {
+                    obj = nullptr;
+                }
+            }
             return;
         }
 
