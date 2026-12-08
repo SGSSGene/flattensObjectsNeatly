@@ -263,11 +263,17 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
                 });
                 if (keyMode == fon::keys::strict and !forwarded) {
                     if (top.IsMap()) {
+                        auto seenKeys = std::vector<std::string>{};
                         for (auto const& entry : top) {
                             auto name = entry.first.Scalar();
                             if (std::find(knownKeys.begin(), knownKeys.end(), name) == knownKeys.end()) {
                                 throw std::runtime_error("unknown key \"" + name + "\"");
                             }
+                            // yaml-cpp keeps duplicate keys, lookups find the first one
+                            if (std::find(seenKeys.begin(), seenKeys.end(), name) != seenKeys.end()) {
+                                throw std::runtime_error("duplicate key \"" + name + "\"");
+                            }
+                            seenKeys.push_back(std::move(name));
                         }
                     } else if (top.IsSequence()) {
                         if (top.size() > knownKeys.size()) {

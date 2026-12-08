@@ -246,3 +246,10 @@ TEST_CASE("test yaml roundtrip of struct keys that need quoting", "[yaml][struct
     CHECK(fon::yaml::deserialize<QuotedKeys>(YAML::Load(emit.c_str())) == data);
     CHECK(fon::yaml::deserialize<QuotedKeys>(YAML::Load(emit.c_str()), fon::keys::lenient) == data);
 }
+
+TEST_CASE("test yaml deserialization of structs with duplicate keys", "[yaml][struct][strict][deserialize]") {
+    auto node = YAML::Load("{x: 1, inner: {a: 2, m: {}}, opt: ~, x: 3}");
+    CHECK_THROWS_WITH(fon::yaml::deserialize<StrictOuter>(node), Catch::Matchers::ContainsSubstring("duplicate key \"x\""));
+    CHECK(fon::yaml::deserialize<StrictOuter>(node, fon::keys::lenient).x == 1); // lenient: the first one
+    CHECK(fon::yaml::deserialize<StrictOuter>(YAML::Load("{x: 1, inner: {a: 2, m: {}}, opt: ~}")).x == 1);
+}
