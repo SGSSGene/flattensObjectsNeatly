@@ -11,7 +11,8 @@ namespace fon {
 
 template <>
 struct proxy<std::filesystem::path> {
-    // paths are stored as UTF-8 strings, independent of the native encoding
+    // paths are stored as UTF-8 strings, independent of the native encoding (on POSIX, u8string()
+    // returns the native bytes unchanged, which need not be valid UTF-8)
     static void reflect(auto& visitor, auto& self) {
         std::string str;
         visitor % str;

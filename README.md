@@ -154,6 +154,10 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
   - Integers are range-checked. 128-bit integers are stored as decimal strings.
   - In JSON, NaN and infinities are stored as the strings `"NaN"`, `"Infinity"` and
     `"-Infinity"`, since JSON numbers cannot represent them.
+  - JSON text is UTF-8: jsoncpp's writer replaces invalid UTF-8 in strings with U+FFFD by
+    default. Strings holding arbitrary bytes (or `std::filesystem::path` with non-UTF-8 file
+    names on POSIX) only survive a round trip through text if written with
+    `builder["emitUTF8"] = true`, which writes the bytes unchanged; YAML and binary keep them.
 - **Binary:**
   - Values are stored in little-endian byte order, sizes as 64-bit integers, so buffers can
     be exchanged between 32/64-bit and little/big-endian machines. Use fixed-width types
