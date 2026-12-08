@@ -192,8 +192,11 @@ struct StackGuard final {
 
 // loads into res, returns true if a raw pointer was set to point into res itself
 template <typename T>
-auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
-    std::vector<Json::Value const*> nodeStack{&root};
+auto load(Json::Value const& root, T& res, fon::keys keyMode) -> bool {
+    // nullSingleton marks missing keys, a root that is the singleton (e.g. doc["missing"] of a
+    // const doc) is an explicit null instead
+    auto const explicitNull = Json::Value{};
+    std::vector<Json::Value const*> nodeStack{&root != &Json::Value::nullSingleton() ? &root : &explicitNull};
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
     auto path = std::vector<std::string>{}; // path of the current node, for error messages
@@ -394,14 +397,14 @@ auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
 // loads into an existing object, raw pointers may point to out and its members
 // if it throws, out is partially loaded and its raw pointers may be invalid: assign it before use
 template <typename T>
-void deserialize(Json::Value root, T& out, fon::keys keyMode = fon::keys::strict) {
-    load(std::move(root), out, keyMode);
+void deserialize(Json::Value const& root, T& out, fon::keys keyMode = fon::keys::strict) {
+    load(root, out, keyMode);
 }
 
 template <typename T>
-auto deserialize(Json::Value root, fon::keys keyMode = fon::keys::strict) -> T {
+auto deserialize(Json::Value const& root, fon::keys keyMode = fon::keys::strict) -> T {
     auto res = getEmpty<T>();
-    if (load(std::move(root), res, keyMode) and fon::detail::returned_in_registers_v<T>) {
+    if (load(root, res, keyMode) and fon::detail::returned_in_registers_v<T>) {
         fon::detail::throw_pointer_into_root();
     }
     return res;

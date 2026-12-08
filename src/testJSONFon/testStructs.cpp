@@ -216,3 +216,11 @@ TEST_CASE("test json deserialization of structs without keys", "[json][struct][s
     CHECK_THROWS_WITH(fon::json::deserialize<std::tuple<>>(Json::Value{"abc"}), Catch::Matchers::ContainsSubstring("expected an object"));
     CHECK_NOTHROW(fon::json::deserialize<NoKeys>(Json::Value{5}, fon::keys::lenient));
 }
+
+TEST_CASE("test json deserialization of a missing member of a const document", "[json][struct][strict][deserialize]") {
+    // doc["missing"] of a const document returns jsoncpp's shared null singleton
+    auto const doc = Json::Value{Json::objectValue};
+    CHECK_THROWS_WITH(fon::json::deserialize<NullInner>(doc["missing"]), Catch::Matchers::ContainsSubstring("missing key \"a\""));
+    CHECK(fon::json::deserialize<NullInner>(doc["missing"], fon::keys::lenient).a == 7);
+    CHECK(!fon::json::deserialize<std::optional<int32_t>>(doc["missing"]));
+}
