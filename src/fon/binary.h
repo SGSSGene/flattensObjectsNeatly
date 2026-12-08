@@ -227,6 +227,10 @@ auto deserialize(std::vector<std::byte> buffer) -> T {
         }
     }, res);
 
+    if (index != buffer.size()) {
+        throw std::runtime_error("error deserializing (" + std::to_string(buffer.size() - index) + " unexpected trailing bytes)");
+    }
+
     // add missing pointers
     pointerFixups.resolve();
 

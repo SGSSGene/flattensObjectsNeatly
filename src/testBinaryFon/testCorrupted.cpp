@@ -82,3 +82,13 @@ TEST_CASE("test binary deserialization of randomly corrupted input", "[binary][c
     }
     CHECK(failures > 0);
 }
+
+TEST_CASE("test binary deserialization with trailing bytes throws", "[binary][corrupted][deserialize]") {
+    auto buffer = fon::binary::serialize(makeComplex());
+    buffer.push_back(std::byte{0x42});
+    CHECK_THROWS_AS(fon::binary::deserialize<Complex>(buffer), std::runtime_error);
+
+    // a buffer of another type with a readable prefix does not load (only 4 of its bytes would be read)
+    auto list = fon::binary::serialize(std::vector<int32_t>{1, 2, 3});
+    CHECK_THROWS_AS(fon::binary::deserialize<int32_t>(list), std::runtime_error);
+}
