@@ -136,10 +136,9 @@ struct StackGuard final {
     }
 };
 
+// loads into res, returns true if a raw pointer was set to point into res itself
 template <typename T>
-auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::strict) -> T {
-
-    auto res = getEmpty<T>();
+auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
     std::vector<YAML::Node> nodeStack{root};
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
@@ -270,6 +269,21 @@ auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::strict) -> T {
     // add missing pointers
     pointerFixups.resolve();
 
+    return pointerFixups.targetsRoot;
+}
+
+// loads into an existing object, raw pointers may point to out and its members
+template <typename T>
+void deserialize(YAML::Node root, T& out, fon::keys keyMode = fon::keys::strict) {
+    load(std::move(root), out, keyMode);
+}
+
+template <typename T>
+auto deserialize(YAML::Node root, fon::keys keyMode = fon::keys::strict) -> T {
+    auto res = getEmpty<T>();
+    if (load(std::move(root), res, keyMode) and fon::detail::returned_in_registers_v<T>) {
+        fon::detail::throw_pointer_into_root();
+    }
     return res;
 }
 

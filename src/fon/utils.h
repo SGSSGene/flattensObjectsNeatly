@@ -253,6 +253,17 @@ struct PointerPaths {
     }
 };
 
+// deserialize<T>(input) returns its result by value. Small trivially copyable types are returned
+// in registers (x86-64, AArch64, RISC-V: up to two pointers in size), so the result is always a
+// copy and pointers into the object itself would dangle. Others rely on copy elision.
+template <typename T>
+constexpr bool returned_in_registers_v = std::is_trivially_copyable_v<T> and sizeof(T) <= 2 * sizeof(void*);
+
+[[noreturn]] inline void throw_pointer_into_root() {
+    throw std::runtime_error("error deserializing (a raw pointer points into the loaded object itself, "
+                             "which can not be returned by value; use deserialize(input, out) instead)");
+}
+
 // Deserialization: raw pointers are set to a unique placeholder (the pointer
 // might live in a temporary that is copied into its final place) and are
 // resolved after deserialization with two traversals per pointer type.
@@ -261,6 +272,7 @@ struct PointerFixups {
     Root& root; // not const: the const_casts below only touch objects inside root
     static_assert(!std::is_const_v<Root>, "fon: pointers can only be fixed in a non-const root");
     size_t nextPlaceholder{1};
+    bool targetsRoot{false}; // a pointer was set to the root object or one of its direct members
     std::unordered_map<std::type_index, std::shared_ptr<void>> pending{};
     std::vector<std::function<void()>> resolvers{};
 
@@ -285,6 +297,13 @@ struct PointerFixups {
                             throw std::runtime_error("error deserializing (pointer target \"" + iter->second + "\" not found)");
                         }
                         const_cast<Ptr&>(ptr) = target->second;
+                        // inside the storage of root itself, not in memory owned by it (e.g. vector elements)
+                        auto addr  = static_cast<void const*>(target->second);
+                        auto first = static_cast<void const*>(std::addressof(root));
+                        auto last  = static_cast<void const*>(std::addressof(root) + 1);
+                        if (!std::less<>{}(addr, first) and std::less<>{}(addr, last)) {
+                            targetsRoot = true;
+                        }
                     }
                 }, root);
             });

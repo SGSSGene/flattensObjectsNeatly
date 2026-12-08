@@ -393,3 +393,34 @@ TEST_CASE("test yaml roundtrip of raw pointers next to YAML::Node members", "[ya
     CHECK(res.raw["a"].as<int32_t>() == 1);
     CHECK(res.ptr == &res.x);
 }
+
+namespace {
+struct SmallSelfPtr {
+    int32_t a{};
+    int32_t* p{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["a"] % self.a;
+        visitor["p"] % self.p;
+    }
+};
+}
+
+TEST_CASE("test yaml deserialization of raw pointers into the root object", "[yaml][raw][pointer][serialize][deserialize]") {
+    auto data = SmallSelfPtr{5, nullptr};
+    data.p = &data.a;
+    auto input = fon::yaml::serialize(data);
+
+    // returned in registers, the pointer would dangle
+    CHECK_THROWS_WITH(fon::yaml::deserialize<SmallSelfPtr>(input), Catch::Matchers::ContainsSubstring("deserialize(input, out)"));
+
+    // loading in place keeps the pointer valid
+    auto res = SmallSelfPtr{};
+    fon::yaml::deserialize(input, res);
+    CHECK(res.a == 5);
+    CHECK(res.p == &res.a);
+
+    // pointers to other memory are fine
+    data.p = nullptr;
+    CHECK(fon::yaml::deserialize<SmallSelfPtr>(fon::yaml::serialize(data)).p == nullptr);
+}

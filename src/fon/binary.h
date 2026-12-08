@@ -139,8 +139,9 @@ auto hasZeroSizeElements() -> bool {
     }
 }
 
+// loads into res, returns true if a raw pointer was set to point into res itself
 template <typename T>
-auto deserialize(std::span<std::byte const> buffer) -> T {
+auto load(std::span<std::byte const> buffer, T& res) -> bool {
 
     size_t index{};
 
@@ -188,8 +189,6 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
         return res;
     };
 
-
-    auto res = getEmpty<T>();
 
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
     // set by a container proxy (e.g. std::vector) for the fon::List/fon::Map it forwards to
@@ -274,6 +273,21 @@ auto deserialize(std::span<std::byte const> buffer) -> T {
     // add missing pointers
     pointerFixups.resolve();
 
+    return pointerFixups.targetsRoot;
+}
+
+// loads into an existing object, raw pointers may point to out and its members
+template <typename T>
+void deserialize(std::span<std::byte const> buffer, T& out) {
+    load(buffer, out);
+}
+
+template <typename T>
+auto deserialize(std::span<std::byte const> buffer) -> T {
+    auto res = getEmpty<T>();
+    if (load(buffer, res) and fon::detail::returned_in_registers_v<T>) {
+        fon::detail::throw_pointer_into_root();
+    }
     return res;
 }
 

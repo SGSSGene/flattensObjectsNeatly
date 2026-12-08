@@ -526,3 +526,34 @@ TEST_CASE("test binary deserialization of unknown pointer paths throws", "[binar
     buffer.back() = std::byte{'y'};
     CHECK_THROWS_AS(fon::binary::deserialize<PtrUnknownPath>(buffer), std::runtime_error);
 }
+
+namespace {
+struct SmallSelfPtr {
+    int32_t a{};
+    int32_t* p{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["a"] % self.a;
+        visitor["p"] % self.p;
+    }
+};
+}
+
+TEST_CASE("test binary deserialization of raw pointers into the root object", "[binary][raw][pointer][serialize][deserialize]") {
+    auto data = SmallSelfPtr{5, nullptr};
+    data.p = &data.a;
+    auto input = fon::binary::serialize(data);
+
+    // returned in registers, the pointer would dangle
+    CHECK_THROWS_WITH(fon::binary::deserialize<SmallSelfPtr>(input), Catch::Matchers::ContainsSubstring("deserialize(input, out)"));
+
+    // loading in place keeps the pointer valid
+    auto res = SmallSelfPtr{};
+    fon::binary::deserialize(input, res);
+    CHECK(res.a == 5);
+    CHECK(res.p == &res.a);
+
+    // pointers to other memory are fine
+    data.p = nullptr;
+    CHECK(fon::binary::deserialize<SmallSelfPtr>(fon::binary::serialize(data)).p == nullptr);
+}

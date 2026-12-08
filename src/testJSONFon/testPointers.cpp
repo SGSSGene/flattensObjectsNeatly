@@ -430,3 +430,34 @@ TEST_CASE("test json roundtrip of raw pointers next to Json::Value members", "[j
     CHECK(res.ptr == &res.x);
     CHECK(res.rawPtr == &res.raws[1]);
 }
+
+namespace {
+struct SmallSelfPtr {
+    int32_t a{};
+    int32_t* p{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["a"] % self.a;
+        visitor["p"] % self.p;
+    }
+};
+}
+
+TEST_CASE("test json deserialization of raw pointers into the root object", "[json][raw][pointer][serialize][deserialize]") {
+    auto data = SmallSelfPtr{5, nullptr};
+    data.p = &data.a;
+    auto input = fon::json::serialize(data);
+
+    // returned in registers, the pointer would dangle
+    CHECK_THROWS_WITH(fon::json::deserialize<SmallSelfPtr>(input), Catch::Matchers::ContainsSubstring("deserialize(input, out)"));
+
+    // loading in place keeps the pointer valid
+    auto res = SmallSelfPtr{};
+    fon::json::deserialize(input, res);
+    CHECK(res.a == 5);
+    CHECK(res.p == &res.a);
+
+    // pointers to other memory are fine
+    data.p = nullptr;
+    CHECK(fon::json::deserialize<SmallSelfPtr>(fon::json::serialize(data)).p == nullptr);
+}

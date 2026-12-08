@@ -116,6 +116,17 @@ object being saved:
 - `nullptr` round-trips in all formats.
 - Saving a pointer to an object outside the saved data throws `std::runtime_error`.
 - Loading a path that does not exist in the loaded object throws `std::runtime_error`.
+- `deserialize<T>(input)` returns the loaded object by value. Pointers to members of the object
+  itself (not to elements of its containers) only stay valid if the compiler elides that
+  copy. Load in place with `deserialize(input, out)` to be safe:
+
+  ```cpp
+  auto s2 = Shape{};
+  fon::json::deserialize(j, s2);   // pointers may also point to members of s2 itself
+  ```
+
+  Small trivially copyable types are always copied (returned in registers), for them
+  `deserialize<T>(input)` throws `std::runtime_error` if such a pointer is loaded.
 
 Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
 
