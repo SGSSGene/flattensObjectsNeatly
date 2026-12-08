@@ -181,6 +181,12 @@ auto load(YAML::Node root, T& res, fon::keys keyMode) -> bool {
                                      or std::is_same_v<ValueT, __uint128_t>) {
                     obj = fon::detail::from_string<ValueT>(top.as<std::string>());
 #endif
+                } else if constexpr (std::is_same_v<ValueT, std::string>) {
+                    // yaml-cpp converts null nodes to the string "null"
+                    if (!top.IsScalar()) {
+                        throw std::runtime_error("expected a string");
+                    }
+                    obj = top.Scalar();
                 } else {
                     // !TODO no check, we just hope it works
                     obj = top.template as<ValueT>();

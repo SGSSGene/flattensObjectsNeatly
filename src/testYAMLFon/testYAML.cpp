@@ -59,3 +59,20 @@ TEST_CASE("test yaml error locations", "[yaml][deserialize][error]") {
     CHECK_THROWS_WITH(fon::yaml::deserialize<int32_t>(node),
                       !Catch::Matchers::ContainsSubstring(" in line"));
 }
+
+TEST_CASE("test yaml deserialization of null into std::string throws", "[yaml][string][null][deserialize]") {
+    auto toText = [](auto const& v) {
+        YAML::Emitter emit;
+        emit << fon::yaml::serialize(v);
+        return YAML::Load(emit.c_str());
+    };
+    CHECK_THROWS_WITH(fon::yaml::deserialize<std::string>(YAML::Load("~")), Catch::Matchers::ContainsSubstring("expected a string"));
+    CHECK_THROWS_WITH(fon::yaml::deserialize<std::string>(YAML::Load("null")), Catch::Matchers::ContainsSubstring("expected a string"));
+    CHECK_THROWS_AS(fon::yaml::deserialize<std::string>(YAML::Load("[a]")), std::runtime_error);
+
+    // strings that look like null still round-trip through yaml text, they are quoted
+    for (std::string s : {"null", "~", "Null", "NULL", "", " ", "12"}) {
+        INFO(s);
+        CHECK(fon::yaml::deserialize<std::string>(toText(s)) == s);
+    }
+}
