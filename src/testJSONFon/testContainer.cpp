@@ -609,3 +609,47 @@ TEST_CASE("test json deserialization of scalars into containers throws", "[json]
     CHECK(res.map.empty());
     CHECK(!res.opt);
 }
+
+namespace {
+enum class KeyColor : uint8_t { red = 1, green = 2 };
+struct KeyPoint {
+    int32_t x{};
+    int32_t y{};
+    auto operator<=>(KeyPoint const&) const = default;
+};
+}
+
+TEST_CASE("test json roundtrip of maps with non-string keys", "[json][std][map][serialize][deserialize]") {
+    SECTION("struct keys are stored as json text") {
+        auto data = std::map<KeyPoint, int32_t>{{{1, 2}, 3}, {{-1, 0}, 4}};
+        auto json = fon::json::serialize(data);
+        CHECK(json[R"({"x":1,"y":2})"].asInt() == 3);
+        CHECK(fon::json::deserialize<decltype(data)>(json) == data);
+    }
+    SECTION("pair keys") {
+        auto data = std::map<std::pair<int32_t, std::string>, int32_t>{{{1, "a"}, 3}};
+        CHECK(fon::json::deserialize<decltype(data)>(fon::json::serialize(data)) == data);
+    }
+    SECTION("enum keys") {
+        auto data = std::map<KeyColor, int32_t>{{KeyColor::red, 1}, {KeyColor::green, 2}};
+        auto json = fon::json::serialize(data);
+        CHECK(json["2"].asInt() == 2);
+        CHECK(fon::json::deserialize<decltype(data)>(json) == data);
+    }
+    SECTION("duration keys") {
+        auto data = std::map<std::chrono::seconds, int32_t>{{std::chrono::seconds{5}, 1}};
+        CHECK(fon::json::deserialize<decltype(data)>(fon::json::serialize(data)) == data);
+    }
+#ifdef __SIZEOF_INT128__
+    SECTION("128bit keys are stored as decimal strings") {
+        auto data = std::map<__int128_t, int32_t>{{static_cast<__int128_t>(1) << 100, 1}};
+        auto json = fon::json::serialize(data);
+        CHECK(json.isMember("1267650600228229401496703205376"));
+        CHECK(fon::json::deserialize<decltype(data)>(json) == data);
+    }
+#endif
+    SECTION("string keys that look like json stay strings") {
+        auto data = std::map<std::string, int32_t>{{"1.50", 1}, {"true", 2}, {"{}", 3}, {"", 4}};
+        CHECK(fon::json::deserialize<decltype(data)>(fon::json::serialize(data)) == data);
+    }
+}

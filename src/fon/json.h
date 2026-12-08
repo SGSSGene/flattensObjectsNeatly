@@ -42,6 +42,17 @@ auto to_json_key(Key const& key) -> std::string {
 
 
 
+// json member names are strings, keys that are not saved as strings
+// (numbers, structs, ...) are stored as compact json text
+inline auto to_member_name(Json::Value const& key) -> std::string {
+    if (key.isString()) {
+        return key.asString();
+    }
+    auto builder = Json::StreamWriterBuilder{};
+    builder["indentation"] = "";
+    return Json::writeString(builder, key);
+}
+
 template <typename T>
 auto serialize(T const& _input) -> Json::Value {
     auto& input = _input;
@@ -104,7 +115,7 @@ auto serialize(T const& _input) -> Json::Value {
             adapter.visit([&](auto& key, auto& value) {
                 auto left  = stackVisit(key);
                 auto right = stackVisit(value);
-                top[left.asString()] = std::move(right);
+                top[to_member_name(left)] = std::move(right);
             });
         } else if constexpr (fon::has_struct_adapter_v<ValueT>) {
             auto adapter = fon::struct_adapter{obj};
@@ -244,9 +255,11 @@ auto deserialize(Json::Value root) -> T {
                 auto members = top.getMemberNames();
                 auto iter = begin(members);
                 adapter.visit([&](auto& key, auto& value) {
-                    // json keys are always strings, arithmetic keys must be parsed
+                    // keys not saved as strings are stored as json text (see to_member_name)
+                    using Key = std::remove_cvref_t<decltype(key)>;
+                    static bool const keyIsString = serialize(getEmpty<Key>()).isString();
                     auto keyNode = Json::Value{*iter};
-                    if constexpr (std::is_arithmetic_v<std::remove_cvref_t<decltype(key)>>) {
+                    if (!keyIsString) {
                         auto builder = Json::CharReaderBuilder{};
                         builder["failIfExtra"] = true;
                         auto reader = std::unique_ptr<Json::CharReader>{builder.newCharReader()};
