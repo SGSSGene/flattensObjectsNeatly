@@ -154,7 +154,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
 - **Binary:**
   - Values are stored in little-endian byte order, sizes as 64-bit integers, so buffers can
     be exchanged between 32/64-bit and little/big-endian machines. Use fixed-width types
-    (`int32_t`, not `long`) for portable data.
+    (`int32_t`, not `long`) for portable data. `long double` is rejected at compile time (also in JSON), since
+    its size and format differ between platforms.
   - Struct members must appear in the same order as they were saved; there is no versioning.
   - Truncated or corrupted input throws `std::runtime_error` and never reads out of bounds.
     Exception: the size of a container whose elements are stored as zero bytes (e.g. empty

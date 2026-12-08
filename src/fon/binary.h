@@ -69,6 +69,7 @@ auto serialize(T const& _input, std::vector<std::byte> buffer = {}) -> std::vect
 
         // Interpret all ints and floats
         if constexpr (std::is_arithmetic_v<ValueT>) {
+            static_assert(!std::is_same_v<ValueT, long double>, "fon: long double is not supported by the binary format (its size and format differ between platforms), use double");
             addValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
             addSize(obj.size());
@@ -205,6 +206,7 @@ auto load(std::span<std::byte const> buffer, T& res) -> bool {
             }
             obj = (byte == 1);
         } else if constexpr (std::is_arithmetic_v<ValueT>) {
+            static_assert(!std::is_same_v<ValueT, long double>, "fon: long double is not supported by the binary format (its size and format differ between platforms), use double");
             readValue(obj);
         } else if constexpr (std::is_same_v<std::string, ValueT>) {
             auto len = readSize();

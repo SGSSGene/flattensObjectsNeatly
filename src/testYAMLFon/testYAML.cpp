@@ -76,3 +76,11 @@ TEST_CASE("test yaml deserialization of null into std::string throws", "[yaml][s
         CHECK(fon::yaml::deserialize<std::string>(toText(s)) == s);
     }
 }
+
+TEST_CASE("test yaml roundtrip of long double through text", "[yaml][float][long double][serialize][deserialize]") {
+    // binary and json reject long double at compile time, yaml stores it as text
+    long double data = 0.1L;
+    YAML::Emitter emit;
+    emit << fon::yaml::serialize(data);
+    CHECK(fon::yaml::deserialize<long double>(YAML::Load(emit.c_str())) == data);
+}

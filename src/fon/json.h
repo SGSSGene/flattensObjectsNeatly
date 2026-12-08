@@ -102,6 +102,7 @@ auto serialize(T const& _input) -> Json::Value {
                     top = Json::UInt64(obj);
                 }
             } else if constexpr (std::is_floating_point_v<ValueT>) {
+                static_assert(!std::is_same_v<ValueT, long double>, "fon: long double is not supported by json (jsoncpp stores doubles), use double");
                 // json has no NaN/infinity (jsoncpp writes NaN as null), store them as strings
                 if (std::isnan(obj)) {
                     top = "NaN";
@@ -291,6 +292,7 @@ auto load(Json::Value root, T& res, fon::keys keyMode) -> bool {
                     requireType(top.isString(), "a string");
                     obj = top.asString();
                 } else {
+                    static_assert(!std::is_same_v<ValueT, long double>, "fon: long double is not supported by json (jsoncpp stores doubles), use double");
                     []<bool flag = false>() {
                         static_assert(flag, "no known way to parse this datatype");
                     }();
