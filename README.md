@@ -160,6 +160,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
   - Integers are range-checked. 128-bit integers are stored as decimal strings.
   - In JSON, NaN and infinities are stored as the strings `"NaN"`, `"Infinity"` and
     `"-Infinity"`, since JSON numbers cannot represent them.
+  - Duplicate keys in JSON are resolved by jsoncpp's reader, which keeps only the last value
+    before fon sees the document; to reject them, parse with `builder["rejectDupKeys"] = true`.
   - JSON text is UTF-8: jsoncpp's writer replaces invalid UTF-8 in strings with U+FFFD by
     default. Strings holding arbitrary bytes (or `std::filesystem::path` with non-UTF-8 file
     names on POSIX) only survive a round trip through text if written with
