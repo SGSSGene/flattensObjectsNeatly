@@ -18,6 +18,7 @@
 #include <typeindex>
 #include <typeinfo>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -116,11 +117,28 @@ auto from_string(std::string_view s) -> T {
     return v;
 }
 #endif
+
+// elements that can serve as their own path element (independent of the iteration order)
+template <typename T>
+constexpr bool is_path_key_v = std::is_integral_v<T> or std::is_same_v<T, std::string>;
+
+template <typename T>
+constexpr bool is_unordered_set_v = false;
+template <typename ...Args>
+constexpr bool is_unordered_set_v<std::unordered_set<Args...>> = true;
+
+template <typename T>
+constexpr bool is_keyed_unordered_set_v = false;
+template <typename T, typename ...Args>
+constexpr bool is_keyed_unordered_set_v<std::unordered_set<T, Args...>> = is_path_key_v<T>;
 }
 
 // calls cb(keys, Target const& obj) for every object inside t that is a Target
-// (or derived from it), keys being the path to the object
-template <typename Target, typename CB, typename T>
+// (or derived from it), keys being the path to the object.
+// Elements of a std::unordered_set are addressed by their value if possible, since
+// their position changes when the set is rebuilt. If StableOnly is set, elements
+// without such a key are skipped, as no path to them survives a round trip.
+template <typename Target, bool StableOnly = false, typename CB, typename T>
 void filter(CB cb, T const& t) {
     std::vector<std::string> keys;
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT const& obj) {
@@ -132,6 +150,14 @@ void filter(CB cb, T const& t) {
         } else if constexpr (std::is_arithmetic_v<ValueT>
                       or std::is_same_v<std::string, std::remove_const_t<ValueT>>) {
             // leaf
+        } else if constexpr (detail::is_keyed_unordered_set_v<ValueT>) {
+            for (auto const& value : obj) {
+                keys.emplace_back(detail::to_path_element(value));
+                visitor % value;
+                keys.pop_back();
+            }
+        } else if constexpr (StableOnly and detail::is_unordered_set_v<ValueT>) {
+            // no stable path to these elements
         } else if constexpr (fon::has_list_adapter_v<ValueT>) {
             auto adapter = fon::list_adapter{obj};
             adapter.visit([&](size_t key, auto& value) {
@@ -209,7 +235,7 @@ struct PointerPaths {
         auto& entry = cache[typeid(UT*)];
         if (!entry) {
             auto map = std::make_shared<Map>();
-            fon::filter<UT>([&](auto& keys, auto& obj) {
+            fon::filter<UT, /*StableOnly=*/true>([&](auto& keys, auto& obj) {
                 map->try_emplace(static_cast<void const*>(&obj), join_path(keys));
             }, root);
             entry = map;
@@ -241,7 +267,7 @@ struct PointerFixups {
             resolvers.push_back([this, map]() {
                 using UT = std::remove_pointer_t<Ptr>;
                 auto targets = std::unordered_map<std::string, Ptr>{};
-                fon::filter<UT>([&]<typename Obj>(auto& keys, Obj const& target) {
+                fon::filter<UT, /*StableOnly=*/true>([&]<typename Obj>(auto& keys, Obj const& target) {
                     targets.try_emplace(join_path(keys), &const_cast<Obj&>(target));
                 }, root);
                 fon::filter<Ptr>([&](auto& /*keys*/, Ptr const& ptr) {

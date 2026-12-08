@@ -4,6 +4,8 @@
 #include <fon/yaml.h>
 #include <fon/std/all.h>
 
+#include <unordered_set>
+
 namespace {
 
 
@@ -255,4 +257,41 @@ TEST_CASE("test yaml roundtrip of raw pointers inside std::variant", "[yaml][std
     auto res = fon::yaml::deserialize<PtrInVariant>(fon::yaml::serialize(data));
     REQUIRE(res.var.index() == 1);
     CHECK(std::get<1>(res.var).ptr == &res.x);
+}
+
+namespace {
+struct PtrIntoUnorderedSet {
+    std::unordered_set<int32_t> values;
+    std::unordered_set<std::string> names;
+    int32_t const* value{};
+    std::string const* name{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["values"] % self.values;
+        visitor["names"]  % self.names;
+        visitor["value"]  % self.value;
+        visitor["name"]   % self.name;
+    }
+};
+}
+
+TEST_CASE("test yaml roundtrip of raw pointers into std::unordered_set", "[yaml][std][unordered_set][raw][pointer][serialize][deserialize]") {
+    auto data = PtrIntoUnorderedSet{};
+    for (int32_t i{0}; i < 100; ++i) {
+        data.values.insert(i * 7919);
+        data.names.insert("name" + std::to_string(i * 31));
+    }
+    for (size_t i{0}; i < 100; i += 9) {
+        data.value = &*std::next(data.values.begin(), i);
+        data.name  = &*std::next(data.names.begin(), i);
+
+        auto res = fon::yaml::deserialize<PtrIntoUnorderedSet>(fon::yaml::serialize(data));
+        REQUIRE(res.value != nullptr);
+        REQUIRE(res.name != nullptr);
+        CHECK(*res.value == *data.value);
+        CHECK(*res.name == *data.name);
+        CHECK(res.values.contains(*res.value));
+        CHECK(&*res.values.find(*res.value) == res.value);
+        CHECK(&*res.names.find(*res.name) == res.name);
+    }
 }

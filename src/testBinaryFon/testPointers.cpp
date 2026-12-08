@@ -4,6 +4,8 @@
 #include <fon/binary.h>
 #include <fon/std/all.h>
 
+#include <unordered_set>
+
 namespace {
 struct A {
     std::vector<int32_t> xs;
@@ -400,4 +402,71 @@ TEST_CASE("test binary roundtrip of raw pointers inside std::variant", "[binary]
     auto res = fon::binary::deserialize<PtrInVariant>(fon::binary::serialize(data));
     REQUIRE(res.var.index() == 1);
     CHECK(std::get<1>(res.var).ptr == &res.x);
+}
+
+namespace {
+struct PtrIntoUnorderedSet {
+    std::unordered_set<int32_t> values;
+    std::unordered_set<std::string> names;
+    int32_t const* value{};
+    std::string const* name{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["values"] % self.values;
+        visitor["names"]  % self.names;
+        visitor["value"]  % self.value;
+        visitor["name"]   % self.name;
+    }
+};
+}
+
+TEST_CASE("test binary roundtrip of raw pointers into std::unordered_set", "[binary][std][unordered_set][raw][pointer][serialize][deserialize]") {
+    auto data = PtrIntoUnorderedSet{};
+    for (int32_t i{0}; i < 100; ++i) {
+        data.values.insert(i * 7919);
+        data.names.insert("name" + std::to_string(i * 31));
+    }
+    for (size_t i{0}; i < 100; i += 9) {
+        data.value = &*std::next(data.values.begin(), i);
+        data.name  = &*std::next(data.names.begin(), i);
+
+        auto res = fon::binary::deserialize<PtrIntoUnorderedSet>(fon::binary::serialize(data));
+        REQUIRE(res.value != nullptr);
+        REQUIRE(res.name != nullptr);
+        CHECK(*res.value == *data.value);
+        CHECK(*res.name == *data.name);
+        CHECK(res.values.contains(*res.value));
+        CHECK(&*res.values.find(*res.value) == res.value);
+        CHECK(&*res.names.find(*res.name) == res.name);
+    }
+}
+
+namespace {
+struct HashablePoint {
+    int32_t x{};
+    bool operator==(HashablePoint const&) const = default;
+};
+struct HashablePointHash {
+    auto operator()(HashablePoint const& p) const -> size_t { return std::hash<int32_t>{}(p.x); }
+};
+struct PtrIntoUnorderedStructSet {
+    std::unordered_set<HashablePoint, HashablePointHash> points;
+    HashablePoint const* point{};
+
+    static void reflect(auto& visitor, auto& self) {
+        visitor["points"] % self.points;
+        visitor["point"]  % self.point;
+    }
+};
+}
+
+TEST_CASE("test binary rejects raw pointers into std::unordered_set without stable key", "[binary][std][unordered_set][raw][pointer][serialize]") {
+    auto data = PtrIntoUnorderedStructSet{};
+    data.points = {{1}, {2}, {3}};
+    data.point = &*data.points.begin();
+    CHECK_THROWS_AS(fon::binary::serialize(data), std::runtime_error);
+
+    data.point = nullptr; // the set itself still round trips
+    auto res = fon::binary::deserialize<PtrIntoUnorderedStructSet>(fon::binary::serialize(data));
+    CHECK(res.points == data.points);
 }
