@@ -129,3 +129,12 @@ TEST_CASE("test binary deserialization of deeply nested input throws", "[binary]
     // would overflow the stack without a limit
     CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(100'000)), Catch::Matchers::ContainsSubstring("nested deeper than"));
 }
+
+TEST_CASE("test binary deserialization with a different depth limit", "[binary][corrupted][deserialize]") {
+    // 400 levels exceed the default limit
+    CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(400)), Catch::Matchers::ContainsSubstring("nested deeper than"));
+    CHECK_NOTHROW(fon::binary::deserialize<DeepTree>(deepTreeBuffer(400), fon::binary::depth_limit{2048}));
+    auto tree = DeepTree{};
+    CHECK_NOTHROW(fon::binary::deserialize(deepTreeBuffer(400), tree, fon::binary::depth_limit{2048}));
+    CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(10), fon::binary::depth_limit{8}), Catch::Matchers::ContainsSubstring("nested deeper than 8"));
+}

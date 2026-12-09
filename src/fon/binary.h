@@ -35,6 +35,12 @@ namespace fon::binary {
 // overflowing the stack. A recursive type nests about 3 values per level (struct, container, list)
 inline constexpr size_t maxNestingDepth = 1024;
 
+// a different nesting limit for deserialize, e.g. fon::binary::deserialize<T>(buffer, fon::binary::depth_limit{4096});
+// a higher limit needs a correspondingly larger stack
+struct depth_limit {
+    size_t value{maxNestingDepth};
+};
+
 namespace details {
 
 // key size written in place of a key for raw pointers that are nullptr
@@ -146,7 +152,7 @@ auto hasZeroSizeElements() -> bool {
 
 // loads into res, returns true if a raw pointer was set to point into res itself
 template <typename T>
-auto load(std::span<std::byte const> buffer, T& res) -> bool {
+auto load(std::span<std::byte const> buffer, T& res, depth_limit limit) -> bool {
 
     size_t index{};
 
@@ -200,8 +206,8 @@ auto load(std::span<std::byte const> buffer, T& res) -> bool {
     bool forwardedZeroSizeElements{false};
     size_t depth{0};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
-        if (depth >= maxNestingDepth) {
-            throw std::runtime_error("error deserializing (nested deeper than " + std::to_string(maxNestingDepth) + " levels)");
+        if (depth >= limit.value) {
+            throw std::runtime_error("error deserializing (nested deeper than " + std::to_string(limit.value) + " levels)");
         }
         struct DepthGuard {
             size_t& depth;
@@ -294,14 +300,14 @@ auto load(std::span<std::byte const> buffer, T& res) -> bool {
 // loads into an existing object, raw pointers may point to out and its members
 // if it throws, out is partially loaded and its raw pointers may be invalid: assign it before use
 template <typename T>
-void deserialize(std::span<std::byte const> buffer, T& out) {
-    load(buffer, out);
+void deserialize(std::span<std::byte const> buffer, T& out, depth_limit limit = {}) {
+    load(buffer, out, limit);
 }
 
 template <typename T>
-auto deserialize(std::span<std::byte const> buffer) -> T {
+auto deserialize(std::span<std::byte const> buffer, depth_limit limit = {}) -> T {
     auto res = getEmpty<T>();
-    if (load(buffer, res) and fon::detail::returned_in_registers_v<T>) {
+    if (load(buffer, res, limit) and fon::detail::returned_in_registers_v<T>) {
         fon::detail::throw_pointer_into_root();
     }
     return res;

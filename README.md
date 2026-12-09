@@ -177,6 +177,16 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
     structs) cannot be checked against the input, a corrupted size can exhaust memory.
   - Nesting is limited to `fon::binary::maxNestingDepth` (1024) nested values, about 340
     levels of a recursive type, so deeply nested input throws instead of overflowing the stack.
+    Pass a different limit as last argument, e.g.
+    `fon::binary::deserialize<T>(buffer, fon::binary::depth_limit{4096})`; a higher limit
+    needs a correspondingly larger stack.
+
+Saving checks no nesting depth, but loading deeply nested data (e.g. a long linked list
+made of `std::unique_ptr`) is limited in every format. A list of `struct Node { int32_t v;
+std::unique_ptr<Node> next; }` loads up to about 340 nodes from binary, but JSON text only
+up to about 125 nodes (jsoncpp's reader: `builder["stackLimit"]`, default 1000) and YAML
+text about 240 nodes (fixed in yaml-cpp's parser). Store long sequences in a container
+instead.
 
 ## Errors
 
