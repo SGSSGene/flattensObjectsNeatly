@@ -31,6 +31,10 @@
  */
 namespace fon::binary {
 
+// loading recurses per nested value; deeper (corrupted or malicious) input throws instead of
+// overflowing the stack. A recursive type nests about 3 values per level (struct, container, list)
+inline constexpr size_t maxNestingDepth = 1024;
+
 namespace details {
 
 // key size written in place of a key for raw pointers that are nullptr
@@ -194,7 +198,16 @@ auto load(std::span<std::byte const> buffer, T& res) -> bool {
     auto pointerFixups = fon::detail::PointerFixups<T>{res};
     // set by a container proxy (e.g. std::vector) for the fon::List/fon::Map it forwards to
     bool forwardedZeroSizeElements{false};
+    size_t depth{0};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
+        if (depth >= maxNestingDepth) {
+            throw std::runtime_error("error deserializing (nested deeper than " + std::to_string(maxNestingDepth) + " levels)");
+        }
+        struct DepthGuard {
+            size_t& depth;
+            explicit DepthGuard(size_t& d) : depth{++d} {}
+            ~DepthGuard() { --depth; }
+        } depthGuard{depth};
         bool const zeroSizeElements = std::exchange(forwardedZeroSizeElements, false);
         if constexpr (std::is_same_v<ValueT, bool>) {
             // copying any other byte into a bool would be undefined behavior

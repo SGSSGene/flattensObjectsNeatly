@@ -105,3 +105,27 @@ TEST_CASE("test binary deserialization of invalid bool values throws", "[binary]
     bools.back() = std::byte{0xff};
     CHECK_THROWS_AS(fon::binary::deserialize<std::vector<bool>>(bools), std::runtime_error);
 }
+
+namespace {
+struct DeepTree {
+    std::vector<DeepTree> children;
+};
+// a buffer of a DeepTree nested depth levels deep
+auto deepTreeBuffer(size_t depth) -> std::vector<std::byte> {
+    auto level  = fon::binary::serialize(DeepTree{{DeepTree{}}});
+    auto leaf   = fon::binary::serialize(DeepTree{});
+    auto prefix = std::vector<std::byte>(level.begin(), level.end() - static_cast<std::ptrdiff_t>(leaf.size()));
+    auto buffer = std::vector<std::byte>{};
+    for (size_t i{0}; i < depth; ++i) {
+        buffer.insert(buffer.end(), prefix.begin(), prefix.end());
+    }
+    buffer.insert(buffer.end(), leaf.begin(), leaf.end());
+    return buffer;
+}
+}
+
+TEST_CASE("test binary deserialization of deeply nested input throws", "[binary][corrupted][deserialize]") {
+    CHECK_NOTHROW(fon::binary::deserialize<DeepTree>(deepTreeBuffer(100)));
+    // would overflow the stack without a limit
+    CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(100'000)), Catch::Matchers::ContainsSubstring("nested deeper than"));
+}

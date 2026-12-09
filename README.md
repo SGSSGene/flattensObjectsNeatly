@@ -175,6 +175,8 @@ Owning pointers (`std::unique_ptr`) store the pointed-to object itself.
   - Truncated or corrupted input throws `std::runtime_error` and never reads out of bounds.
     Exception: the size of a container whose elements are stored as zero bytes (e.g. empty
     structs) cannot be checked against the input, a corrupted size can exhaust memory.
+  - Nesting is limited to `fon::binary::maxNestingDepth` (1024) nested values, about 340
+    levels of a recursive type, so deeply nested input throws instead of overflowing the stack.
 
 ## Errors
 
