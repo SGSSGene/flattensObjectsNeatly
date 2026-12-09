@@ -136,5 +136,5 @@ TEST_CASE("test binary deserialization with a different depth limit", "[binary][
     CHECK_NOTHROW(fon::binary::deserialize<DeepTree>(deepTreeBuffer(400), fon::binary::depth_limit{2048}));
     auto tree = DeepTree{};
     CHECK_NOTHROW(fon::binary::deserialize(deepTreeBuffer(400), tree, fon::binary::depth_limit{2048}));
-    CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(10), fon::binary::depth_limit{8}), Catch::Matchers::ContainsSubstring("nested deeper than 8"));
+    CHECK_THROWS_WITH(fon::binary::deserialize<DeepTree>(deepTreeBuffer(10), fon::binary::depth_limit{8}), Catch::Matchers::ContainsSubstring("nested deeper than 8 values"));
 }

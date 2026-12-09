@@ -207,7 +207,7 @@ auto load(std::span<std::byte const> buffer, T& res, depth_limit limit) -> bool 
     size_t depth{0};
     fon::visit([&]<typename Visitor, typename ValueT>(Visitor& visitor, ValueT& obj) {
         if (depth >= limit.value) {
-            throw std::runtime_error("error deserializing (nested deeper than " + std::to_string(limit.value) + " levels)");
+            throw std::runtime_error("error deserializing (nested deeper than " + std::to_string(limit.value) + " values, see fon::binary::depth_limit)");
         }
         struct DepthGuard {
             size_t& depth;
